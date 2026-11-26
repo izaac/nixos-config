@@ -280,6 +280,13 @@ in {
     package = inputs.nix-packages.packages.${pkgs.stdenv.hostPlatform.system}.plex;
   };
 
+  # No global IPv6 route here (ULA and tailscale only), so Plex's AAAA lookups
+  # for pubsub*.plex.bz fail with "Network unreachable" before falling back to
+  # IPv4. Prefer IPv4 in getaddrinfo; IPv6 stays up for tailscale0.
+  environment.etc."gai.conf".text = ''
+    precedence ::ffff:0:0/96  100
+  '';
+
   # Disk management daemon
   services.udisks2.enable = true;
 
