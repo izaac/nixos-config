@@ -10,7 +10,10 @@
 # `docker` shim in DOCKER_HOST would dangle. Follow the system-level switch
 # (mySystem.core.virtualization) rather than naming hosts here.
 lib.mkIf (osConfig.virtualisation.podman.enable or false) (let
-  initHooks = "sh ${config.home.homeDirectory}/.config/distrobox/sudo-fix.sh && sh ${config.home.homeDirectory}/.config/distrobox/tz-sync.sh && sh ${config.home.homeDirectory}/.config/distrobox/xdg-open-bridge.sh && sh ${config.home.homeDirectory}/.config/distrobox/cli-tools-setup.sh";
+  # Last hook: privileged clients lose the forwarded TERMINFO, so they need the
+  # entry present in the container's own database. The kitty terminfo output is
+  # readable inside the container because distrobox bind-mounts /nix/store.
+  initHooks = "sh ${config.home.homeDirectory}/.config/distrobox/sudo-fix.sh && sh ${config.home.homeDirectory}/.config/distrobox/tz-sync.sh && sh ${config.home.homeDirectory}/.config/distrobox/xdg-open-bridge.sh && sh ${config.home.homeDirectory}/.config/distrobox/cli-tools-setup.sh && sh ${config.home.homeDirectory}/.config/distrobox/kitty-terminfo.sh ${pkgs.kitty.terminfo}/share/terminfo/x/xterm-kitty";
 in {
   home = {
     packages = [pkgs.distrobox];
@@ -66,6 +69,10 @@ in {
       source = ./distrobox/cli-tools-setup.sh;
       executable = true;
     };
+    "distrobox/kitty-terminfo.sh" = {
+      source = ./distrobox/kitty-terminfo.sh;
+      executable = true;
+    };
 
     # Declarative Distrobox Configuration
     # Run 'distrobox assemble create --file ~/.config/distrobox/distrobox.ini' to build these.
@@ -83,7 +90,10 @@ in {
       init_hooks="${initHooks}"
 
       # === Slackware Distrobox ===
-      # Clean CLI base with pulseaudio, slackpkg, and full host integration
+      # Clean CLI base with pulseaudio, slackpkg, and full host integration.
+      # The image ships no xterm-kitty entry, so TERM=xterm-kitty resolves
+      # only via the host TERMINFO that distrobox forwards; the kitty-terminfo
+      # init hook covers the privileged clients that lose it.
       [slack]
       image=ghcr.io/izaac/slackware-distrobox:latest
       pull=true
@@ -166,10 +176,19 @@ in {
     };
   };
 
-  # Alias to easily create/update these containers
+  # Aliases to manage these containers. db-rm is the destructive one: it
+  # removes the containers, so anything installed inside them is gone.
+  # db-stop and db-restart keep the filesystems intact.
   home.shellAliases = {
     db-up = "distrobox assemble create --file ${config.home.homeDirectory}/.config/distrobox/distrobox.ini";
     db-rm = "distrobox assemble rm --file ${config.home.homeDirectory}/.config/distrobox/distrobox.ini";
+    # Stop and keep. --all covers every distrobox container.
+    db-stop = "distrobox stop --yes --all";
+    # Real restart, no removal, no image pull. Note that podman re-runs the
+    # init hook chain baked into the container when it was created, so this
+    # re-applies existing hooks rather than adding new ones from distrobox.ini.
+    # Names match distrobox.ini.
+    db-restart = "podman restart suse slack chimera";
     db-suse = "distrobox enter suse -- zsh";
     db-slack = "distrobox enter slack -- zsh";
     db-chimera = "distrobox enter chimera";
