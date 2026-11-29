@@ -15,7 +15,6 @@
     ./performance.nix
     ./home-manager.nix
     ./sops.nix
-    ./nfs.nix
     ./yubikey.nix
     ./theme.nix
     ./sudo-readonly.nix

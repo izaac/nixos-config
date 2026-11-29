@@ -34,11 +34,6 @@
         # CVE-2026-98432: drop IPv4 TCP packets with IP options (hdrlength > 5 words = > 20 bytes)
         ip protocol tcp ip hdrlength > 5 drop
 
-        # Trust the local NAS/Plex server (NFS callbacks and discovery). Its
-        # address comes from dhcpcd, so it drifts: .173 went stale (ARP FAILED
-        # while the real host sat on .184) and silently broke both.
-        ip saddr 192.168.0.184 accept
-
         iifname "podman*" udp dport 53 accept
         iifname "podman*" tcp dport 53 accept
       '';

@@ -62,10 +62,16 @@ only block unattended jobs without adding a barrier.
 Host firewall policy on ninja is enabled in `hosts/ninja/network.nix`:
 
 - `networking.firewall.enable = true`
-- Explicit TCP port `22` (SSH)
+- SSH `22`, scoped per interface in `hosts/ninja/ssh.nix` (`eno1` and `tailscale0`), with
+  `services.openssh.openFirewall = false`
 - KDE Connect range `1714-1764` (TCP/UDP)
-- Declarative nftables input exception for NAS host:
-  - `extraInputRules = '' ip saddr 192.168.0.173 accept ''`
+- `extraInputRules` holds only two exemptions: the CVE-2026-98432 IPv4 TCP-options drop, and
+  container DNS on `podman*` bridges
+
+There is no trusted-host exception. A former `ip saddr 192.168.0.173 accept` rule, labelled
+NAS/Plex, sat on an address dhcpcd had long since moved. It was removed because the repo defines
+neither an NFS client nor an NFS server, and Plex serves media over HTTP only, so nothing needed
+inbound from that host.
 
 ## D-Bus Broker
 

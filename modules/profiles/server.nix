@@ -12,7 +12,6 @@
         networkPrinter.enable = lib.mkDefault false;
       };
       virtualization.enable = lib.mkDefault false;
-      nfs.enable = lib.mkDefault false;
       maintenance.enable = lib.mkDefault true;
       performance.enable = lib.mkDefault true;
       sops.enable = lib.mkDefault false;
