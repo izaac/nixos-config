@@ -24,8 +24,8 @@ repo consumed as a flake input.
 - **Editor:** LazyVim (Neovim distribution)
 - **Security:** dbus-broker, sops-nix + age, YubiKey (U2F), pinned binary caches
 - **Gaming:** Steam, Lutris, Bottles, GameMode, sched-ext
-- **Kernel (ninja):** nixpkgs `linux_latest` built with `-march=native` (X86_NATIVE_CPU) + 1000Hz,
-  see `hosts/ninja/kernel.nix`
+- **Kernel (ninja):** stock nixpkgs `linux_testing`, prebuilt from the cache; XanMod as fallback.
+  The older `-march=native` + 1000Hz custom build lives in git history, see `hosts/ninja/kernel.nix`
 
 ## Structure
 
