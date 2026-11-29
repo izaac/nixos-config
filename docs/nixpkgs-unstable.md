@@ -118,11 +118,51 @@ unstable comes up with `/run/podman/podman.sock` present.
 
 ---
 
+### 7. deno (deno-unstable.nix)
+
+**Package**: `deno` **Reason**: The stable 26.05 deno cannot be built. Its `rusty-v8` 150.4.0 runs
+`gn gen`, which aborts with `Assignment had no effect` at `build/toolchain/gcc_toolchain.gni:413`
+because nixpkgs' `gn_inputs_fix.patch` does not cover the `alink` tool's `inputs` assignment in v8's
+`build/` submodule. The failure happens at configure time, so nothing is compiled, but the whole
+`deno` output is unavailable.
+
+deno is a runtime dependency of `yt-dlp` since 2025.11.12 (JavaScript runtime for YouTube support),
+which reaches ninja through `mpv-with-scripts`, `clapper-enhancers` and `monophony`. The unstable
+build of the same 2.9.8 release is in cache.nixos.org, so the overlay costs one fetch and no
+compile.
+
+**Migration target**: Drop the overlay once the 26.05 deno builds and is cached again, or once
+yt-dlp in stable accepts another prebuilt runtime by default.
+
+**Affects**: Linux hosts (applied in `lib/mkSystem.nix`)
+
+---
+
+### 8. envfs (envfs-unstable.nix)
+
+**Package**: `envfs` **Reason**: 26.05 ships envfs 1.1.0, whose `serve_fs()` daemonises before the
+FUSE mount is registered in mountinfo. systemd's `usr-bin.mount` therefore reports
+`Mount process finished, but there is no mount` and fails with result `protocol` on every boot, then
+the orphaned daemon finishes the mount and the unit turns active in the same second. The visible
+effect is one misleading failure block per boot; `/bin` and `/usr/bin/env` work.
+
+Upstream fixed it in 1.2.0 with a fork plus pipe handshake (Mic92/envfs#206, PR #212); unstable
+ships 1.3.0. The NixOS module is identical between the branches, so no configuration changes are
+needed.
+
+**Migration target**: Drop the overlay once 26.05 ships envfs >= 1.2.0.
+
+**Affects**: Linux hosts (applied in `lib/mkSystem.nix`)
+
+---
+
 ## Overlay Application
 
 | Overlay                | Applied In                  | Hosts      | Source                                       |
 | ---------------------- | --------------------------- | ---------- | -------------------------------------------- |
 | ashell-unstable.nix    | modules/desktop/default.nix | ninja      | `nixpkgs-ashell` (pinned rev)                |
+| deno-unstable.nix      | lib/mkSystem.nix            | Linux      | `nixpkgs-unstable` (floating)                |
+| envfs-unstable.nix     | lib/mkSystem.nix            | Linux      | `nixpkgs-unstable` (floating)                |
 | krunkit-unstable.nix   | lib/mkDarwin.nix            | Mac        | `nixpkgs-unstable` (floating)                |
 | opencode.nix           | lib/common-nixpkgs.nix      | ninja, Mac | `nix-packages` (fallback `nixpkgs-unstable`) |
 | smug-unstable.nix      | lib/common-nixpkgs.nix      | all hosts  | `nixpkgs-unstable` (floating)                |
