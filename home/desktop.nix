@@ -44,19 +44,6 @@ in {
 
     # General Software
     fragments # GTK Torrent Client (Rust)
-    # Clapper's wrapper only ships gst-plugins-{base,good,bad,ugly}, so the
-    # plugin path has no H.264 High Profile decoder: libav (software) and
-    # gstreamer-vaapi (hardware) are missing and Clapper reports missing codecs.
-    # gst-plugins-rs adds gtk4paintablesink, Clapper's zero-copy GL path.
-    (clapper.overrideAttrs (prev: {
-      buildInputs =
-        prev.buildInputs
-        ++ [
-          gst_all_1.gst-libav
-          gst_all_1.gst-vaapi
-          gst_all_1.gst-plugins-rs
-        ];
-    })) # Modern GTK4 Video Player (Rust)
     snapshot # GTK Camera App (Rust)
     inputs.nix-packages.packages.${system}.sparrow
     ffmpeg-full
@@ -127,21 +114,21 @@ in {
         "application/x-xz" = ["org.gnome.FileRoller.desktop"];
 
         # Video
-        "video/mp4" = ["com.github.rafostar.Clapper.desktop"];
-        "video/x-matroska" = ["com.github.rafostar.Clapper.desktop"];
-        "video/webm" = ["com.github.rafostar.Clapper.desktop"];
-        "video/quicktime" = ["com.github.rafostar.Clapper.desktop"];
-        "video/x-flv" = ["com.github.rafostar.Clapper.desktop"];
-        "video/x-msvideo" = ["com.github.rafostar.Clapper.desktop"];
-        "video/mpeg" = ["com.github.rafostar.Clapper.desktop"];
-        "video/ogg" = ["com.github.rafostar.Clapper.desktop"];
-        "video/x-ogm+xml" = ["com.github.rafostar.Clapper.desktop"];
-        "video/3gpp" = ["com.github.rafostar.Clapper.desktop"];
-        "video/3gpp2" = ["com.github.rafostar.Clapper.desktop"];
-        "video/h264" = ["com.github.rafostar.Clapper.desktop"];
-        "video/mp2t" = ["com.github.rafostar.Clapper.desktop"];
-        "video/vnd.rn-realvideo" = ["com.github.rafostar.Clapper.desktop"];
-        "video/x-ms-wmv" = ["com.github.rafostar.Clapper.desktop"];
+        "video/mp4" = ["mpv.desktop"];
+        "video/x-matroska" = ["mpv.desktop"];
+        "video/webm" = ["mpv.desktop"];
+        "video/quicktime" = ["mpv.desktop"];
+        "video/x-flv" = ["mpv.desktop"];
+        "video/x-msvideo" = ["mpv.desktop"];
+        "video/mpeg" = ["mpv.desktop"];
+        "video/ogg" = ["mpv.desktop"];
+        "video/x-ogm+xml" = ["mpv.desktop"];
+        "video/3gpp" = ["mpv.desktop"];
+        "video/3gpp2" = ["mpv.desktop"];
+        "video/h264" = ["mpv.desktop"];
+        "video/mp2t" = ["mpv.desktop"];
+        "video/vnd.rn-realvideo" = ["mpv.desktop"];
+        "video/x-ms-wmv" = ["mpv.desktop"];
 
         # Audio (Amberol)
         "audio/mpeg" = ["io.bassi.Amberol.desktop"];

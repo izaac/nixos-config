@@ -127,9 +127,8 @@ because nixpkgs' `gn_inputs_fix.patch` does not cover the `alink` tool's `inputs
 `deno` output is unavailable.
 
 deno is a runtime dependency of `yt-dlp` since 2025.11.12 (JavaScript runtime for YouTube support),
-which reaches ninja through `mpv-with-scripts`, `clapper-enhancers` and `monophony`. The unstable
-build of the same 2.9.8 release is in cache.nixos.org, so the overlay costs one fetch and no
-compile.
+which reaches ninja through `mpv-with-scripts` and `monophony`. The unstable build of the same 2.9.8
+release is in cache.nixos.org, so the overlay costs one fetch and no compile.
 
 **Migration target**: Drop the overlay once the 26.05 deno builds and is cached again, or once
 yt-dlp in stable accepts another prebuilt runtime by default.

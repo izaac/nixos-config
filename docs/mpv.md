@@ -18,7 +18,7 @@ mpv is tuned for zero-latency, high-quality video playback on modern Vulkan and 
 | **Profile**           | `gpu-hq`                     | High-quality rendering profile with modern scalers |
 | **GPU API**           | `vulkan`                     | High-performance Vulkan backend                    |
 | **Video Output**      | `gpu-next`                   | Modern libplacebo-based renderer                   |
-| **Hardware Decoding** | `auto-safe`                  | Hardware-accelerated decoding (VA-API / NVDEC)     |
+| **Hardware Decoding** | `vaapi`                      | VA-API via intel-media-driver on the Arc B580      |
 | **Audio Pitch**       | `true`                       | Pitch correction on playback speed adjustment      |
 | **Demuxer Cache**     | `512MiB` max / `128MiB` back | High-capacity buffer for network/local streaming   |
 | **OSD Style**         | Minimal / `uosc`             | Native osd-bar disabled in favor of `uosc` OSC     |
@@ -36,6 +36,9 @@ The setup bundles three essential mpv scripts:
    status bar to control playback.
 3. **`thumbfast`** ([`pkgs.mpvScripts.thumbfast`](https://github.com/po5/thumbfast)): On-hover
    thumbnail previews on the timeline seek bar.
+
+The mpv package also ships `umpv`, which queues a file into an already running mpv instance over its
+IPC socket instead of opening a second window. It is on `PATH` and has its own desktop entry.
 
 ---
 
@@ -86,6 +89,23 @@ window.
 | `Menu`         | Open full `uosc` menu                                 |
 | `i`            | Toggle technical stats (codecs, FPS, drop frames)     |
 | `p`            | Take screenshot (`~/Pictures/Screenshots/mpv-...png`) |
+
+### Aspect Ratio & Fill
+
+The panel is 3440x1440, which is **43:18** (2.39:1). A 16:9 source would pillar-box with roughly
+440px of black on each side, so [`home/mpv.nix`](../home/mpv.nix) defines a `fill` profile that sets
+`panscan=1.0` while the window is fullscreen and restores the previous value when it is not. mpv
+0.41 has no implicit `[fullscreen]` section, so the profile carries an explicit
+`profile-cond=fullscreen` plus `profile-restore=copy`.
+
+This works here because mpv is not embedded: its own `fullscreen` property tracks the window.
+Frontends that embed libmpv, such as Plex Desktop, never flip that property, so they need the option
+set unconditionally in their own config instead.
+
+| Keys     | Action                                                                      |
+| -------- | --------------------------------------------------------------------------- |
+| `F`      | Toggle cropping to fill the panel, alternate back to the letter-boxed frame |
+| `Ctrl+F` | Toggle stretching to exactly `43:18`, keeping every pixel but distorting it |
 
 ---
 

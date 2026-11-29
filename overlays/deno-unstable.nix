@@ -4,7 +4,7 @@
 # `gn gen`, and nixpkgs' gn_inputs_fix.patch misses the `alink` `inputs` line in
 # v8's build/ submodule, so gn aborts with "Assignment had no effect" before a
 # single object is compiled. The unstable deno is already in cache.nixos.org,
-# and yt-dlp (pulled in by mpv-with-scripts, clapper-enhancers and monophony)
+# and yt-dlp (pulled in by mpv-with-scripts and monophony)
 # only needs it at runtime, so no V8 build happens at all.
 #
 # Drop this overlay once the 26.05 build is fixed and cached again.
