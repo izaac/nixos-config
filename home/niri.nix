@@ -95,8 +95,23 @@ in {
     # scatter pattern. Path is expanded by niri itself; ~ → $HOME.
     screenshot-path = "~/Pictures/Screenshots/Screenshot %Y-%m-%d %H-%M-%S.png";
 
+    # LG UltraGear 34" (3440x1440, 21:9). Both entries are intentional: niri
+    # only applies the block for the connector that is actually plugged in, so
+    # moving from HDMI to DisplayPort needs no edit here.
+    # HDMI tops this panel out at 85Hz; DisplayPort unlocks 143.923Hz.
     outputs = {
-      # LG UltraGear 49" — pin to native 144Hz mode at origin.
+      "HDMI-A-3" = {
+        mode = {
+          width = 3440;
+          height = 1440;
+          refresh = 85.0;
+        };
+        position = {
+          x = 0;
+          y = 0;
+        };
+        variable-refresh-rate = false;
+      };
       "DP-1" = {
         mode = {
           width = 3440;

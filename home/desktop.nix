@@ -18,6 +18,7 @@ in {
     ./zed.nix
     ./capture-card.nix
     ./mpv.nix
+    ./plex-desktop.nix
     ./firefox.nix
     ./zathura.nix
     ./transmission-vpn.nix

@@ -46,6 +46,17 @@
       demuxer-max-back-bytes = "128MiB";
     };
 
+    # mpv has no built-in [fullscreen] section; a profile only fires when it
+    # carries profile-cond. This one crops to fill the 21:9 panel whenever the
+    # window is fullscreen, and restores the letterboxed values when it isn't.
+    # Trade-off: filling a 16:9 frame on a 2.39:1 panel discards ~25% of the
+    # picture height, so press F to see the uncropped frame any time.
+    profiles.fill = {
+      profile-cond = "fullscreen";
+      profile-restore = "copy";
+      panscan = 1.0;
+    };
+
     bindings = {
       # --- PLAYBACK ---
       "SPACE" = "cycle pause";
@@ -75,6 +86,17 @@
       "[" = "multiply speed 0.9";
       "]" = "multiply speed 1.1";
       "BS" = "set speed 1.0";
+
+      # --- FILL A 21:9 PANEL WITH 16:9 VIDEO ---
+      # The panel is wider than the video, so filling it zooms in until the
+      # widths match, which pushes the height past the panel and crops the top
+      # and bottom edges (~13% each, ~25% of the picture total). No distortion.
+      # Ctrl+F stretches instead: keeps every pixel, distorts geometry.
+      # 43:18 is 3440/1440 exactly, so the ratio matches the panel with no bars.
+      # The second value must be "no": the old -1 spelling resolves to the same
+      # disabled state, which makes the first keypress look like a no-op.
+      "F" = "cycle-values panscan 0 1.0";
+      "Ctrl+F" = "cycle-values video-aspect-override 43:18 no";
 
       # --- SUBTITLES ---
       "s" = "cycle sub-visibility";
