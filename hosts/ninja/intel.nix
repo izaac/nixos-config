@@ -19,7 +19,7 @@
   # iHD forces the VA-API backend; va_gl maps VDPAU onto VA-API.
   # ONEVPL_SEARCH_PATH lets oneVPL apps find libvpl on the OpenGL driver link.
   environment.sessionVariables = {
-    LIBVA_DRIVER_NAME = "iHD";
+    # LIBVA_DRIVER_NAME is set once, in modules/desktop/intel.nix.
     VDPAU_DRIVER = "va_gl";
     ONEVPL_SEARCH_PATH = "/run/opengl-driver/lib";
   };

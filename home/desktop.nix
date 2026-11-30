@@ -43,7 +43,6 @@ in {
     gnome-sound-recorder # Audio Recorder
 
     # General Software
-    fragments # GTK Torrent Client (Rust)
     snapshot # GTK Camera App (Rust)
     inputs.nix-packages.packages.${system}.sparrow
     ffmpeg-full

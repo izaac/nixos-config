@@ -43,6 +43,11 @@ in {
     services.printing = {
       enable = true;
       drivers = lib.mkIf cfg.networkPrinter.enable [canonLbp113Ppd];
+      # cups-browsed defaults to `config.services.avahi.enable`, which this
+      # module turns on, so it would auto-create an implicitclass:// queue for
+      # the very printer declared statically over IPP below. Discovery adds
+      # nothing for a fixed address and doubles the queue.
+      browsed.enable = false;
     };
 
     # mDNS/DNS-SD so the network printer is discoverable.

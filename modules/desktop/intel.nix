@@ -1,6 +1,5 @@
 {
   config,
-  pkgs,
   lib,
   ...
 }: let
@@ -13,17 +12,12 @@ in {
   config = lib.mkIf cfg.enable {
     services.xserver.videoDrivers = ["modesetting"];
 
+    # The VA-API / VPL / Level-Zero package set is not repeated here: the host
+    # sets hardware.intelgpu (nixos-hardware), which derives both extraPackages
+    # and extraPackages32 from vaapiDriver/computeRuntime/mediaRuntime.
     hardware.graphics = {
       enable = true;
       enable32Bit = true;
-      extraPackages = with pkgs; [
-        intel-media-driver
-        vpl-gpu-rt
-        intel-compute-runtime
-      ];
-      extraPackages32 = with pkgs.driversi686Linux; [
-        intel-media-driver
-      ];
     };
 
     environment.sessionVariables = {

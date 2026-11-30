@@ -195,7 +195,7 @@ in {
         open-floating = true;
       }
       # Games: auto-fullscreen so they own the whole output (no niri chrome),
-      # critical when streaming via sunshine which captures the active monitor.
+      # which also keeps screencast capture from picking up the bar.
       #
       # Each rule matches the Proton app-id and falls back to the title, since
       # niri ORs the entries in `matches`. The title on its own is not enough

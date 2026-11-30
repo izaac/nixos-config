@@ -3,9 +3,14 @@
 #   specialArgs = { inherit (import ./lib/mkForceIf.nix) mkForceIf mkForceManyIf; };
 #   Then in module config: config = { myOption = mkForceIf condition value; };
 {lib, ...}: let
-  # Apply mkForce only when condition is true, otherwise use normal priority.
+  # The branches must be selected, not merged. Both mkIf results are attrsets
+  # with the same keys, so `//` is right-biased and always kept the
+  # condition == false side, silently discarding the forced value whenever the
+  # condition was true.
   mkForceIf = condition: value:
-    lib.mkIf condition (lib.mkForce value) // lib.mkIf (condition == false) value;
+    if condition
+    then lib.mkForce value
+    else value;
 
   # Apply mkForce to multiple values with same condition.
   mkForceManyIf = condition: values:

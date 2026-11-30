@@ -122,8 +122,6 @@ in {
         description = "Temperature in °C to restore boost clocks";
       };
     };
-
-    sunshine.enable = lib.mkEnableOption "Sunshine GameStream host (hardware encoder build, open firewall)";
   };
 
   config = lib.mkIf cfg.enable {
@@ -150,7 +148,6 @@ in {
           libva
           mangohud
           steamtinkerlaunch
-          protonplus
           gamemode
         ];
       };
@@ -216,27 +213,6 @@ in {
         game-devices-udev-rules
         openrgb
       ];
-
-      # Sunshine: GameStream host. The host GPU encodes and a LAN thin client
-      # displays the stream. Web UI for pairing lives at
-      # https://<host>:47990 on first run. capSysAdmin lets sunshine inject
-      # keyboard/mouse events. Upstream's bundled ffmpeg covers VA-API and QSV,
-      # which is the Arc encoder; the cudaSupport override was NVENC-only and is
-      # gone with the NVIDIA hardware.
-      sunshine = lib.mkIf cfg.sunshine.enable {
-        enable = true;
-        autoStart = true;
-        openFirewall = true;
-        capSysAdmin = true;
-      };
-    };
-
-    # Hardware encoding + DRM enumeration walks every /sys/bus/pci/.../drm
-    # entry; the default user-service nofile cap (1024) trips this on first
-    # encoder init and the encoder dies with "Too many open files",
-    # which clients surface as "connection terminated".
-    systemd.user.services.sunshine = lib.mkIf cfg.sunshine.enable {
-      serviceConfig.LimitNOFILE = 65536;
     };
 
     environment.sessionVariables = {

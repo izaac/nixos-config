@@ -98,12 +98,6 @@
   };
   programs.nm-applet.enable = false;
 
-  # Intel I225-V/I226-V (igc) Latency Optimization
-  # InterruptThrottleRate=0 disables throttling, ensuring the NIC interrupts the CPU immediately.
-  boot.extraModprobeConfig = ''
-    options igc InterruptThrottleRate=0,0,0,0
-  '';
-
   # --- DNS CONFIGURATION ---
   # Using systemd-resolved but DISABLING DNSSEC.
   # Local DNS (Pi-hole) often strips signatures, causing validation hangs.
