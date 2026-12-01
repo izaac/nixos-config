@@ -52,13 +52,97 @@ bwlimit=()
 # rclone verifies the transfer before removing anything, and the data
 # never enters the VFS cache. The cost is that the mount's directory
 # cache does not notice, hence the refresh afterwards.
+
+# mountpoint(1) only reports whether the kernel has a mount at the path, not
+# whether it still answers. A FUSE mount whose rclone died stays registered
+# and fails every access with ENOTCONN, yet still passes that test. Reading
+# the directory is the liveness check, and the error text separates a dead
+# FUSE connection from an ordinary permission or backend failure.
+# Returns: 0 readable, 1 not a mountpoint, 2 stale FUSE, 3 other failure.
+mount_state() {
+  mountpoint -q "$MOUNT" || return 1
+  local err
+  if err=$(LC_ALL=C ls "$MOUNT" 2>&1 >/dev/null); then
+    return 0
+  fi
+  case "$err" in
+    *"Transport endpoint is not connected"*) return 2 ;;
+    *)
+      printf '%s\n' "$err" >&2
+      return 3
+      ;;
+  esac
+}
+
+mount_ok() {
+  mount_state >/dev/null 2>&1
+}
+
+# The NixOS setuid wrapper is required to detach; the plain store binary
+# cannot do it for this user. Prefer the wrapper and fall back to PATH so the
+# script still works off NixOS.
+fusermount_helper() {
+  if [ -x /run/wrappers/bin/fusermount3 ]; then
+    echo /run/wrappers/bin/fusermount3
+  elif command -v fusermount3 >/dev/null 2>&1; then
+    command -v fusermount3
+  else
+    return 1
+  fi
+}
+
+stale_hint() {
+  local helper
+  if helper=$(fusermount_helper); then
+    echo "clear it with: $helper -uz $MOUNT"
+  else
+    echo "clear it with: umount -l $MOUNT"
+  fi
+}
+
+# Force a lazy detach of a mount whose daemon is gone. Success means the
+# kernel mount table no longer lists it, not merely that the helper exited 0.
+detach_stale() {
+  local helper out
+  if ! helper=$(fusermount_helper); then
+    echo "fusermount3 not found; detach manually with: umount -l $MOUNT" >&2
+    return 1
+  fi
+  if out=$("$helper" -uz "$MOUNT" 2>&1) && ! mountpoint -q "$MOUNT"; then
+    return 0
+  fi
+  echo "forced detach failed: ${out:-still mounted}" >&2
+  echo "close whatever is using $MOUNT, then run: $helper -uz $MOUNT" >&2
+  return 1
+}
+
 refresh() {
   local dir="${1:-}"
-  mountpoint -q "$MOUNT" || return 0
+  local state=0
+  mount_state >/dev/null 2>&1 || state=$?
+  case "$state" in
+    1) return 0 ;;
+    2)
+      echo "note: $MOUNT is a stale mount" >&2
+      stale_hint >&2
+      return 1
+      ;;
+    3)
+      echo "note: $MOUNT is mounted but unreadable; not refreshing" >&2
+      return 1
+      ;;
+  esac
   rclone rc --rc-addr "$RC_ADDR" --rc-no-auth \
     vfs/refresh dir="$dir" recursive=true >/dev/null 2>&1 \
     && echo "refreshed: ${dir:-/}" \
     || echo "note: mount is up but the refresh socket did not answer" >&2
+}
+
+# A refresh after a successful mutation is best-effort: reporting the mount
+# problem is useful, but it must not turn a completed rclone command into a
+# failure. Standalone `ulc refresh` keeps the nonzero exit.
+refresh_best_effort() {
+  refresh "$@" || :
 }
 
 # Splits "src... dest" into an array and a string, so that multiple
@@ -109,7 +193,7 @@ transfer() {
     echo "$s -> $target"
     rclone "$verb" "$s" "$target" --progress --check-first --transfers "$transfers" "${bwlimit[@]}"
   done
-  refresh "$top"
+  refresh_best_effort "$top"
 }
 
 cmd="${1:-}"
@@ -147,25 +231,42 @@ case "$cmd" in
       echo "need a path" >&2
       exit 64
     }
-    rclone deletefile "$REMOTE$1" && refresh "${1%%/*}"
+    rclone deletefile "$REMOTE$1" && refresh_best_effort "${1%%/*}"
     ;;
   mkdir)
     [ $# -ge 1 ] || {
       echo "need a path" >&2
       exit 64
     }
-    rclone mkdir "$REMOTE$1" && refresh "${1%%/*}"
+    rclone mkdir "$REMOTE$1" && refresh_best_effort "${1%%/*}"
     ;;
 
   mount)
     systemctl --user start "$UNIT"
     # The unit is Type=exec, so systemd returns as soon as rclone
-    # execs, which is before FUSE has finished attaching. Waiting for
-    # the mount means this only returns once the path is usable.
+    # execs, which is before FUSE has finished attaching. Wait until
+    # the path is actually readable, not merely registered as a mount:
+    # a stale mount from a failed unmount passes mountpoint(1) but
+    # fails every access.
     for _ in $(seq 1 30); do
-      if mountpoint -q "$MOUNT"; then
+      if mount_ok; then
         echo "mounted: $MOUNT"
         exit 0
+      fi
+      if systemctl --user is-failed --quiet "$UNIT"; then
+        echo "rclone failed to mount $MOUNT" >&2
+        state=0
+        mount_state >/dev/null 2>&1 || state=$?
+        if [ "$state" -eq 2 ]; then
+          echo "a stale mount is blocking the new one; detaching it" >&2
+          if detach_stale; then
+            systemctl --user reset-failed "$UNIT"
+            systemctl --user start "$UNIT"
+            continue
+          fi
+        fi
+        systemctl --user --no-pager status "$UNIT" | tail -15 >&2
+        exit 1
       fi
       sleep 1
     done
@@ -175,15 +276,41 @@ case "$cmd" in
     ;;
   umount | unmount)
     systemctl --user stop "$UNIT"
-    echo "unmounted: $MOUNT"
+    if mountpoint -q "$MOUNT"; then
+      # rclone could not detach, normally because a process still has the
+      # mount open (its cwd is inside it, or a file is). The kernel keeps a
+      # dead entry and the next mount is refused with "directory already
+      # mounted", so force the detach instead of reporting success.
+      # The NixOS setuid wrapper is required to detach; detach_stale resolves
+      # it and verifies the mount table afterwards.
+      if detach_stale; then
+        echo "unmounted: $MOUNT (forced; a process was holding it open)" >&2
+      else
+        exit 1
+      fi
+    else
+      echo "unmounted: $MOUNT"
+    fi
     ;;
   status)
-    if mountpoint -q "$MOUNT"; then
-      echo "mounted at $MOUNT"
-      du -sh "$CACHE" 2>/dev/null | sed 's/^/cache: /'
-    else
-      echo "not mounted"
-    fi
+    state=0
+    mount_state || state=$?
+    case "$state" in
+      0)
+        echo "mounted at $MOUNT"
+        du -sh "$CACHE" 2>/dev/null | sed 's/^/cache: /'
+        ;;
+      1) echo "not mounted" ;;
+      2)
+        echo "mounted at $MOUNT but not responding (stale FUSE mount)" >&2
+        stale_hint >&2
+        exit 1
+        ;;
+      *)
+        echo "mounted at $MOUNT but the directory probe failed" >&2
+        exit 1
+        ;;
+    esac
     ;;
   refresh) refresh "${1:-}" ;;
 
