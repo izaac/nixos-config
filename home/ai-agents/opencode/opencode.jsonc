@@ -97,6 +97,17 @@
     // ~/.local/share/opencode/auth.json (mode 600), never in this file.
     { "action": "provider.use", "resource": "openrouter", "effect": "allow" },
 
+    // Hard credential denies for shell, enforced after agent rules so a
+    // subagent's broad "shell: * ask/allow" cannot loosen them.
+    { "action": "tool.use", "resource": "shell:cat */.ssh/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:cat */.aws/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:cat *.env*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:cat *secrets*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:printenv*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:env", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:cp */.ssh/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:scp */.ssh/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:base64 */.ssh/*", "effect": "deny" },
     // Hard denials that an approval can never lift.
     { "action": "tool.use", "resource": "shell:rm -rf /*", "effect": "deny" },
     { "action": "tool.use", "resource": "shell:sudo rm -rf /*", "effect": "deny" },
@@ -155,6 +166,21 @@
     { "action": "edit", "resource": "*/.ssh/*", "effect": "deny" },
     { "action": "edit", "resource": ".gnupg/*", "effect": "deny" },
     { "action": "edit", "resource": "*/.gnupg/*", "effect": "deny" },
+    // Agent-owned secret env files: source them through a wrapper, never read
+    // or echo them, so values never enter the model context.
+    { "action": "read", "resource": "~/.config/secrets/*", "effect": "deny" },
+    { "action": "read", "resource": ".config/secrets/*", "effect": "deny" },
+    { "action": "edit", "resource": "~/.config/secrets/*", "effect": "deny" },
+    { "action": "edit", "resource": ".config/secrets/*", "effect": "deny" },
+    { "action": "shell", "resource": "printenv*", "effect": "deny" },
+    { "action": "shell", "resource": "env", "effect": "deny" },
+
+    // Secret roots are outside the project: gate them at the directory layer
+    // too, so read and edit never even reach the file rule.
+    { "action": "external_directory", "resource": "~/.ssh/*", "effect": "deny" },
+    { "action": "external_directory", "resource": "~/.gnupg/*", "effect": "deny" },
+    { "action": "external_directory", "resource": "~/.aws/*", "effect": "deny" },
+    { "action": "external_directory", "resource": "~/.config/sops/*", "effect": "deny" },
     // Shell cannot be trusted to resolve paths, so block the plainest reads of
     // secret trees. Anything obfuscated still gets through; OS perms are the
     // real wall.
