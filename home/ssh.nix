@@ -66,6 +66,15 @@
         User = userConfig.username;
         ForwardAgent = "yes";
       };
+      # Mac alias, same rule: name only, no address. `fancy.local` resolves over
+      # LAN mDNS, and the bare Tailscale name `fancy` works off the LAN through
+      # MagicDNS with no entry here. Apple sshd cannot accept the ML-DSA type,
+      # so this host offers ed25519 only instead of warning and falling back.
+      Mac = {
+        HostName = "fancy.local";
+        User = userConfig.username;
+        PubkeyAcceptedAlgorithms = "ssh-ed25519";
+      };
     };
   };
 }

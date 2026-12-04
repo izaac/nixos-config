@@ -92,3 +92,6 @@ Never push to a remote unless the user asks in the current turn. Commit and amen
 Never add attribution trailers. Delegation, review and escalation rules bind at this instruction
 layer; no plugin injects them. Before any push, the leakage audit must pass: `just audit` or the
 pre-push hook that runs the same script. Never bypass it except for a reviewed false positive.
+
+Never hardcode LAN IPs or network topology in configs, docs or examples. Address hosts by name, mDNS
+or tailnet.
