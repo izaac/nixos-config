@@ -9,6 +9,15 @@
         "command": ["nix", "run", "github:utensils/mcp-nixos", "--"],
         "disabled": false,
       },
+      // daily-dev stays off by default (~25k tokens of tool schemas). Enable it
+      // only in a project that needs research, by adding:
+      //   "daily-dev": { "type": "remote", "url": "https://api.daily.dev/mcp", "disabled": false }
+      // to that project's opencode.jsonc.
+      "daily-dev": {
+        "type": "remote",
+        "url": "https://api.daily.dev/mcp",
+        "disabled": true,
+      },
     },
   },
 }

@@ -1,4 +1,5 @@
 {
+  config,
   lib,
   pkgs,
   userConfig,
@@ -102,12 +103,6 @@ in {
       package = pkgs.git;
       lfs.enable = true;
 
-      # Global excludes via core.excludesfile — applies in every repo.
-      ignores = [
-        "**/.claude/settings.local.json"
-        ".antigravitycli/"
-      ];
-
       # Signing remains a top-level attribute in Home Manager for now
       signing = {
         key = userConfig.gitKey;
@@ -116,6 +111,10 @@ in {
 
       # Everything else moves into 'settings'
       settings = {
+        # Shared hooks directory: every repo without its own hooksPath gets the
+        # pre-push leakage audit. Repos with local hooks chain to the same file.
+        core.hooksPath = "${config.home.homeDirectory}/repos/scripts/git-hooks";
+
         user = {
           inherit (userConfig) name;
           inherit (userConfig) email;

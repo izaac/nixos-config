@@ -27,6 +27,17 @@ iso-niri:
 # Run the Magic Eye (Checks)
 check:
         nix flake check
+        # Caveman protocol guard: the same invariants the flake check asserts.
+        grep -q 'You talk \*\*CAVEMAN\*\* to Chief' AGENTS.md
+        grep -q 'Max 3 sentences' AGENTS.md
+        grep -q 'Chat to Chief is caveman' home/ai-agents/opencode/AGENTS.md
+        grep -q 'max 3 sentences' home/ai-agents/opencode/AGENTS.md
+        grep -q 'kimi-k3.1-pro' home/ai-agents/opencode/opencode.jsonc
+        grep -q 'minimax-m3' home/ai-agents/opencode/opencode.jsonc
+
+# Leakage audit for every repo; the shared pre-push hook runs the same script
+audit:
+        "$HOME/repos/scripts/leak-audit.sh"
 
 # Format all stones (treefmt)
 fmt:

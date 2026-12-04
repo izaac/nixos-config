@@ -64,5 +64,44 @@ if [ -n "$STAGED_NIX_FILES" ]; then
   fi
 fi
 
+# --- CAVEMAN PROTOCOL GUARD ---
+# Instruction files are trimmed often; the rule must not disappear silently.
+# Greps read the STAGED index, not the worktree, so staging then restoring the
+# file cannot sneak a trimmed rule into a commit.
+echo "Checking caveman protocol invariants..."
+git show :AGENTS.md | grep -q 'You talk \*\*CAVEMAN\*\* to Chief' \
+  || {
+    echo "ERROR: caveman rule body trimmed from AGENTS.md"
+    exit 1
+  }
+git show :AGENTS.md | grep -q 'Max 3 sentences' \
+  || {
+    echo "ERROR: caveman length rule trimmed from AGENTS.md"
+    exit 1
+  }
+git show :home/ai-agents/opencode/AGENTS.md | grep -q 'Chat to Chief is caveman' \
+  || {
+    echo "ERROR: caveman rule missing from global AGENTS.md"
+    exit 1
+  }
+git show :home/ai-agents/opencode/AGENTS.md | grep -q 'max 3 sentences' \
+  || {
+    echo "ERROR: caveman length rule missing from global AGENTS.md"
+    exit 1
+  }
+
+# Seat pins are stated as prose in AGENTS.md but enforced by the config; keep
+# both sides present so a trim cannot drop a model mapping silently.
+git show :home/ai-agents/opencode/opencode.jsonc | grep -q 'kimi-k3.1-pro' \
+  || {
+    echo "ERROR: reviewer model pin missing from opencode.jsonc"
+    exit 1
+  }
+git show :home/ai-agents/opencode/opencode.jsonc | grep -q 'minimax-m3' \
+  || {
+    echo "ERROR: arbiter model pin missing from opencode.jsonc"
+    exit 1
+  }
+
 echo "Pre-Commit Checks Passed!"
 exit 0

@@ -28,22 +28,22 @@ in {
         echo "Monko need words to think! Use: monko <what is wrong?>"
         return 1
       fi
-      PATH="${cleanPath}" agy -p "Explain this like a caveman named Monko: $*"
+      PATH="${cleanPath}" opencode run "Explain this like a caveman named Monko: $*"
     }
 
     ask-monko() {
       local last_cmd=$(fc -ln -1)
       echo "Monko looking at: $last_cmd"
-      PATH="${cleanPath}" agy -p "I ran '$last_cmd' and it failed. Explain why like a caveman named Monko and suggest a fix."
+      PATH="${cleanPath}" opencode run "I ran '$last_cmd' and it failed. Explain why like a caveman named Monko and suggest a fix."
     }
 
-    # --- Copilot Wrapper ---
+    # --- OpenCode Wrapper ---
     ai() {
-      case "$1" in
-        "") PATH="${cleanPath}" COPILOT_PROGRESS=false copilot ;;
-        login|init|update|version|help) PATH="${cleanPath}" COPILOT_PROGRESS=false copilot "$@" ;;
-        *) PATH="${cleanPath}" COPILOT_PROGRESS=false copilot -p "$*" ;;
-      esac
+      if [[ $# -eq 0 ]]; then
+        PATH="${cleanPath}" opencode
+      else
+        PATH="${cleanPath}" opencode run "$*"
+      fi
     }
 
     # --- Nix Generation Diff ---

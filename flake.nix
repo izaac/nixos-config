@@ -189,6 +189,17 @@
       hostChecks
       // (nixpkgs.lib.optionalAttrs (system == "x86_64-linux") {
         formatting = treefmtEval.${system}.config.build.check self;
+        # Caveman protocol guard: the rule must survive any instruction-file trim.
+        # The pre-commit hook and `just check` assert the same sentences.
+        caveman = pkgs.runCommandLocal "caveman-protocol-guard" {} ''
+          grep -q 'You talk \*\*CAVEMAN\*\* to Chief' ${./AGENTS.md}
+          grep -q 'Max 3 sentences' ${./AGENTS.md}
+          grep -q 'Chat to Chief is caveman' ${./home/ai-agents/opencode/AGENTS.md}
+          grep -q 'max 3 sentences' ${./home/ai-agents/opencode/AGENTS.md}
+          grep -q 'kimi-k3.1-pro' ${./home/ai-agents/opencode/opencode.jsonc}
+          grep -q 'minimax-m3' ${./home/ai-agents/opencode/opencode.jsonc}
+          touch $out
+        '';
       }));
   };
 }

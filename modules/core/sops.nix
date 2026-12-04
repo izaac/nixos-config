@@ -31,14 +31,6 @@ in {
           owner = userConfig.username;
           mode = "0400";
         };
-        geminiProject = {
-          owner = userConfig.username;
-          mode = "0400";
-        };
-        cloudCodeProject = {
-          owner = userConfig.username;
-          mode = "0400";
-        };
       };
     };
 

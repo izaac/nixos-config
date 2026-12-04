@@ -20,6 +20,5 @@ in {
 
   home.packages = lib.optionals isWorkstation (
     lib.optional (nix-packages ? vcrunch) nix-packages.vcrunch
-    ++ lib.optional (nix-packages ? antigravity-cli) nix-packages.antigravity-cli
   );
 }

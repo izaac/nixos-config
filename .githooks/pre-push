@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Local hook directory for this repo; chains to the shared pre-push hook so the
+# leakage audit stays in one place.
+set -euo pipefail
+exec 1>&2
+exec "$HOME/repos/scripts/git-hooks/pre-push"

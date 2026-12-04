@@ -19,7 +19,6 @@ inputs.nixpkgs.lib.nixosSystem {
     {
       # Linux-only overlays on top of the shared list.
       nixpkgs.overlays = [
-        (import ../overlays/copilot-cli-bash-path.nix)
         (import ../overlays/deno-unstable.nix inputs)
         (import ../overlays/envfs-unstable.nix inputs)
       ];

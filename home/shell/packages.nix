@@ -109,7 +109,6 @@ in {
 
       # --- AI TOOLS ---
       cloudflared
-      github-copilot-cli
       opencode
     ]
     ++ lib.optionals pkgs.stdenv.isLinux [

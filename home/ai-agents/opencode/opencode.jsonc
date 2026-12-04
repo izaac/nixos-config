@@ -1,11 +1,42 @@
 {
   "$schema": "https://opencode.ai/config.json",
 
+  // Local Bedrock provider (AWS profile "bedrock", us-east-1). Credentials come
+  // from the local AWS config/SSO cache, never from this file.
+  "providers": {
+    "local-bedrock": {
+      "name": "Bedrock",
+      "package": "@opencode/ai/providers/amazon-bedrock",
+      "settings": {
+        "profile": "bedrock",
+        "region": "us-east-1",
+      },
+      "models": {
+        "claude-sonnet": {
+          "modelID": "us.anthropic.claude-sonnet-5-5",
+          "name": "Claude Sonnet 5.5",
+        },
+        "claude-haiku": {
+          "modelID": "us.anthropic.claude-haiku-5-5",
+          "name": "Claude Haiku 5.5",
+        },
+        "claude-opus": {
+          "modelID": "us.anthropic.claude-opus-5-5",
+          "name": "Claude Opus 5.5",
+        },
+      },
+    },
+  },
+
+  // Local-only agent protocol, live-linked from the repo by opencode.nix.
+  "instructions": ["~/.config/opencode/local-protocol.md"],
+
   // Enforces the delegation/watch-each-other protocol by injecting it into
   // every system prompt, regardless of which primary model is active.
   // model-fallback walks the chain when the primary keeps failing.
   "plugins": [
-    "./plugin/delegation-protocol",
+    // Delegation, review and escalation rules live in AGENTS.md and bind at the
+    // instruction layer; no plugin injects them any more.
     // Rejects shell commands that trace while referencing credential paths.
     "./plugin/no-trace-guard",
     {
@@ -52,17 +83,18 @@
   "model": "opencode-go/deepseek-v4.1-flash",
 
   // Provider allow-list: savings-first. Deny everything, then allow the OpenCode
-  // Go seats and local project/ancestor provider definitions. Antigravity,
-  // OpenRouter, and Copilot are deliberately absent: every external seat is
-  // pinned to OpenCode Go, while the local-bedrock agents stay on local-*.
+  // Go seats and local project/ancestor provider definitions. Every external
+  // seat is pinned to OpenCode Go, while the local-bedrock agents stay on
+  // local-*.
   // The last matching statement wins (policies guide, Order), so deny-all goes first.
   "policies": [
     { "action": "provider.use", "resource": "*", "effect": "deny" },
     { "action": "provider.use", "resource": "opencode-go", "effect": "allow" },
     // Allow local project/ancestor provider definitions prefixed with local-*
     { "action": "provider.use", "resource": "local-*", "effect": "allow" },
-    // TEMP-OPENROUTER: re-enabled on request for a trial. Remove this line to go
-    // back to the savings-first allow-list above.
+    // OpenRouter is the one approved exception to the savings-first allow-list:
+    // certain models are only reachable there. Keep it, keep the key in
+    // ~/.local/share/opencode/auth.json (mode 600), never in this file.
     { "action": "provider.use", "resource": "openrouter", "effect": "allow" },
   ],
 
@@ -76,6 +108,24 @@
     // agent generates session names, the zero-cost Go seat is plenty.
     "title": {
       "model": "opencode-go/beam-free",
+    },
+
+    // Local Bedrock seats. Credentials live outside the repo (AWS profile
+    // "bedrock"); the provider and models are declared above.
+    "bedrock": {
+      "description": "High-capability reasoning and coding agent powered by Bedrock Claude Sonnet 5.5",
+      "mode": "subagent",
+      "model": "local-bedrock/claude-sonnet",
+    },
+    "bedrock-haiku": {
+      "description": "Fast lightweight agent for rapid triage, simple lookups, and summaries powered by Bedrock Claude Haiku 5.5",
+      "mode": "subagent",
+      "model": "local-bedrock/claude-haiku",
+    },
+    "bedrock-opus": {
+      "description": "Flagship reasoning agent for complex architectural problems and deep analysis powered by Bedrock Claude Opus 5.5",
+      "mode": "subagent",
+      "model": "local-bedrock/claude-opus",
     },
 
     // Read-only search: OpenCode Go DeepSeek V4.1 Flash. Cheapest cache
@@ -179,6 +229,13 @@
       "nixos": {
         "type": "local",
         "command": ["nix", "run", "github:utensils/mcp-nixos", "--"],
+        "disabled": true,
+      },
+      // daily.dev MCP: disabled globally like nixos MCP, enable per project.
+      // Beta, free tier is 200 requests/30 days, OAuth sign-in via /mcps.
+      "daily-dev": {
+        "type": "remote",
+        "url": "https://api.daily.dev/mcp",
         "disabled": true,
       },
     },

@@ -23,8 +23,6 @@ Secrets are encrypted in-repo (`secrets/common.yaml`) and decrypted at activatio
   - `age.keyFile = "${config.users.users.${userConfig.username}.home}/.config/sops/age/keys.txt"`
 - Current managed secrets:
   - `sshHost`
-  - `geminiProject`
-  - `cloudCodeProject`
 
 ## SSH and Privilege Defaults
 

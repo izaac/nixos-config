@@ -20,7 +20,7 @@ persists to disk. It only lives in `/run/secrets/` (tmpfs) at runtime.
                                            ▼
         ┌───────────────────────────────────────────────────────────┐
         │   secrets/common.yaml                                     │
-        │   - sshHost, geminiProject, cloudCodeProject              │
+        │   - sshHost                                               │
         │   - encrypted to: user_{ninja,mac}, host_{ninja}          │
         └───────────────────────────────────────────────────────────┘
         ┌───────────────────────────────────────────────────────────┐
