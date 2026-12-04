@@ -71,11 +71,11 @@
     "claude-skills": {
       "flake": false,
       "locked": {
-        "lastModified": 1792802177,
-        "narHash": "sha256-k+mYrMshetNOQha+1SeDmnnemw8XIeDzYoRZgRs6GzM=",
+        "lastModified": 1796418738,
+        "narHash": "sha256-gJiHqlfRhyoee5jDnvAwMaUNi653k6ULb1TD3NNuSHU=",
         "ref": "refs/heads/main",
-        "rev": "1f28d3bed6f0c2cc10d607adee0f4381910a9195",
-        "revCount": 6,
+        "rev": "93afee0a3d671998206fc71324baf8bd29328f30",
+        "revCount": 7,
         "type": "git",
         "url": "ssh://git@github.com/izaac/claude-skills"
       },
