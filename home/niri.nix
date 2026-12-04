@@ -141,7 +141,10 @@ in {
         accel-profile = "flat";
       };
       mouse.accel-profile = "flat";
-      warp-mouse-to-focus.enable = true;
+      # Off because on kernel 7.4.0-rc5 the cursor plane can stop following
+      # the warped pointer, which leaves the drawn cursor and the real pointer
+      # in different places. See docs/niri.md.
+      warp-mouse-to-focus.enable = false;
       focus-follows-mouse.enable = false;
     };
 

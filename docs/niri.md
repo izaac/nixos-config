@@ -52,6 +52,21 @@ a Steam menu appears, which is what separates an xwayland-satellite fault from a
 
 ---
 
+## Known issue: cursor and pointer desync
+
+With `warp-mouse-to-focus` enabled, a focus change can leave the drawn cursor and the real pointer
+in different places. Clicks then land on the window that was focused before, even though the cursor
+is drawn over another one, and no window reacts except the one that already had focus.
+
+First seen on kernel `7.4.0-rc5` with the `xe` driver (Arc B580). The tell is that `Mod+Left`
+changes focus but the cursor never moves. Logging out and back in clears it.
+
+`warp-mouse-to-focus` is now disabled in [`home/niri.nix`](../home/niri.nix) to remove the trigger.
+Click to focus, `Mod+Arrow`, and scrolling are unaffected; the pointer simply stays where you left
+it.
+
+---
+
 ## Keybindings
 
 ### Apps & session
