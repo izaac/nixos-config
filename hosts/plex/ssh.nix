@@ -16,6 +16,10 @@
 
   users.users.${userConfig.username}.openssh.authorizedKeys.keys = [
     userConfig.sshKeys.ninja
+    userConfig.sshKeys.ninjaPQ
     userConfig.sshKeys.mac
+    userConfig.sshKeys.macPQ
+    userConfig.sshKeys.snail
+    userConfig.sshKeys.snailPQ
   ];
 }

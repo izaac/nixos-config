@@ -7,7 +7,6 @@
     settings = {
       "*" = {
         AddKeysToAgent = "yes";
-        IdentityFile = "~/.ssh/id_ed25519";
         # Only offer the configured key, never every key the agent holds — stops
         # leaking unrelated public keys to each host probed.
         IdentitiesOnly = "yes";
@@ -20,10 +19,32 @@
         Ciphers = "aes128-gcm@openssh.com,chacha20-poly1305@openssh.com,aes256-gcm@openssh.com";
         MACs = "hmac-sha2-256-etm@openssh.com,hmac-sha2-512-etm@openssh.com,umac-128-etm@openssh.com";
       };
+      # ML-DSA-44 + Ed25519 hybrid first, plain ed25519 second, everywhere
+      # except github. IdentityFile accumulates across every matching block
+      # (IdentitiesOnly only restricts to files named in config), so both the
+      # alias and the literal hostname are excluded: git reaches github.com
+      # directly, which would otherwise match `*` and get the software keys.
+      # Apple ssh 10.2 warns about the unknown type and moves on, and the Mac
+      # gets a real PQ client from the Nix openssh in its system profile.
+      "* !github !github.com !*.github.com !github.com." = {
+        IdentityFile = ["~/.ssh/id_mldsa44_ed25519" "~/.ssh/id_ed25519"];
+      };
+      # Linux peers accept the ML-DSA type, so constrain the pubkey algorithm
+      # instead of playing with the agent: an ssh-agent offers keys in insertion
+      # order, and a classical key loaded earlier would otherwise authenticate
+      # first. This makes ssh skip those offers. Escape hatch if the PQ key is
+      # ever lost: `ssh -o PubkeyAcceptedAlgorithms=ssh-ed25519 <host>`.
+      # mac/fancy stays out on purpose; Apple sshd cannot accept ML-DSA, so it
+      # needs the ed25519 fallback.
+      "ninja ninja.* plex plex.* snail snail.* 192.168.0.* 100.*" = {
+        PubkeyAcceptedAlgorithms = "ssh-mldsa44-ed25519";
+      };
       # GitHub over the FIDO2 security key. The private half lives on the
       # YubiKey, so a push costs one touch (PIN not required, verify-required
-      # is deliberately not set). The software key stays for other hosts.
-      github = {
+      # is deliberately not set). github.com does not accept ML-DSA keys, so
+      # this is the only identity offered there. Both the alias and the literal
+      # hostname are matched so `ssh github` and `git@github.com:` behave alike.
+      "github github.com ssh.github.com github.com." = {
         HostName = "github.com";
         User = "git";
         IdentityFile = ["~/.ssh/id_ed25519_sk"];

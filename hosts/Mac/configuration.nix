@@ -10,7 +10,12 @@
     # (atuin, zoxide, fzf, eza) live in the Home Manager zsh config.
     shell = pkgs.zsh;
     openssh.authorizedKeys.keys = [
-      # ninja
+      # Inbound only, so ed25519 only: Apple's sshd is 10.2 and rejects the
+      # ML-DSA type. The Mac's outbound PQ client is the Nix openssh below.
+      userConfig.sshKeys.ninja
+      userConfig.sshKeys.plex
+      userConfig.sshKeys.snail
+      # Legacy ninja key kept until both sides are confirmed on the current one.
       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKsLkTQ0VLpDXXQV3bLXouWWdBbhmkY01s2s6uvJYlBV izaac 2.0"
     ];
   };
@@ -49,6 +54,11 @@
       emacs
       indent
       govc
+      # Apple's /usr/bin/ssh is 10.2 and has no ML-DSA, and remote login still
+      # runs Apple's sshd either way. This Nix OpenSSH only supplies the client
+      # (PATH picks /run/current-system/sw/bin before /usr/bin), so outbound
+      # connections to the Linux hosts can use the PQ hybrid key.
+      openssh
       # `podman machine` shells out to this; Homebrew's podman does not ship it.
       krunkit
       lazygit
