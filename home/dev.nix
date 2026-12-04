@@ -32,6 +32,15 @@
   '';
 in {
   home = {
+    # Credential hardening that applies on NixOS and macOS alike. The agent
+    # config can deny reads, but only file modes stop other users and processes.
+    activation.credential-perms = lib.hm.dag.entryAfter ["writeBoundary"] ''
+      run mkdir -p "$HOME/.ssh" "$HOME/.gnupg"
+      run chmod 700 "$HOME/.ssh" "$HOME/.gnupg"
+      find "$HOME/.ssh" -maxdepth 1 -type f ! -name '*.pub' -exec chmod 600 {} + 2>/dev/null || true
+      find "$HOME/.gnupg" -maxdepth 1 -type f -name '*.conf' -exec chmod 600 {} + 2>/dev/null || true
+    '';
+
     packages = with pkgs;
       [
         # --- DATA & FORMATTING ---

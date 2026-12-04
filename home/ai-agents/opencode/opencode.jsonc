@@ -96,11 +96,78 @@
     // certain models are only reachable there. Keep it, keep the key in
     // ~/.local/share/opencode/auth.json (mode 600), never in this file.
     { "action": "provider.use", "resource": "openrouter", "effect": "allow" },
+
+    // Hard denials that an approval can never lift.
+    { "action": "tool.use", "resource": "shell:rm -rf /*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:sudo rm -rf /*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:dd *of=/dev/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:mkfs*", "effect": "deny" },
   ],
 
   "permissions": [
     // House rule: pushes always need the Chief's explicit nod in-turn.
     { "action": "shell", "resource": "git push*", "effect": "ask" },
+
+    // Credential guardrail. Deny read and edit of secret material so a tool
+    // call cannot casually pull keys into context. This is a policy layer, not
+    // a security boundary: shell runs with the user's own authority, which is
+    // why the OS permissions still matter (see the activation hardening).
+    { "action": "read", "resource": "~/.ssh/*", "effect": "deny" },
+    { "action": "read", "resource": "~/.gnupg/*", "effect": "deny" },
+    { "action": "read", "resource": "~/.aws/*", "effect": "deny" },
+    { "action": "read", "resource": "~/.config/sops/*", "effect": "deny" },
+    { "action": "read", "resource": "~/.netrc", "effect": "deny" },
+    { "action": "read", "resource": "~/.pgpass", "effect": "deny" },
+    { "action": "read", "resource": "~/.docker/config.json", "effect": "deny" },
+    { "action": "read", "resource": "~/.local/share/opencode/auth.json", "effect": "deny" },
+    { "action": "read", "resource": "~/.config/opencode/service.json", "effect": "deny" },
+    { "action": "read", "resource": "*/secrets/*", "effect": "deny" },
+    { "action": "read", "resource": "*/secrets.nix", "effect": "deny" },
+    { "action": "read", "resource": "*.age", "effect": "deny" },
+    { "action": "read", "resource": "*.enc", "effect": "deny" },
+    { "action": "read", "resource": "*.env", "effect": "deny" },
+    { "action": "read", "resource": "*.env.*", "effect": "deny" },
+    { "action": "read", "resource": "/etc/shadow", "effect": "deny" },
+    { "action": "read", "resource": "/etc/sudoers*", "effect": "deny" },
+
+    { "action": "edit", "resource": "~/.ssh/*", "effect": "deny" },
+    { "action": "edit", "resource": "~/.gnupg/*", "effect": "deny" },
+    { "action": "edit", "resource": "~/.aws/*", "effect": "deny" },
+    { "action": "edit", "resource": "~/.config/sops/*", "effect": "deny" },
+    { "action": "edit", "resource": "~/.local/share/opencode/auth.json", "effect": "deny" },
+    { "action": "edit", "resource": "~/.config/opencode/service.json", "effect": "deny" },
+    { "action": "edit", "resource": "*/secrets/*", "effect": "deny" },
+    { "action": "edit", "resource": "*/secrets.nix", "effect": "deny" },
+    { "action": "edit", "resource": "*.age", "effect": "deny" },
+    { "action": "edit", "resource": "*.enc", "effect": "deny" },
+    { "action": "edit", "resource": "/etc/shadow", "effect": "deny" },
+    { "action": "edit", "resource": "/etc/sudoers*", "effect": "deny" },
+
+    // Read resources can arrive relative to the working directory or as a
+    // canonical absolute path, so each secret root is denied in three shapes.
+    { "action": "read", "resource": ".ssh/*", "effect": "deny" },
+    { "action": "read", "resource": "*/.ssh/*", "effect": "deny" },
+    { "action": "read", "resource": ".gnupg/*", "effect": "deny" },
+    { "action": "read", "resource": "*/.gnupg/*", "effect": "deny" },
+    { "action": "read", "resource": ".aws/*", "effect": "deny" },
+    { "action": "read", "resource": "*/.aws/*", "effect": "deny" },
+    { "action": "edit", "resource": ".ssh/*", "effect": "deny" },
+    { "action": "edit", "resource": "*/.ssh/*", "effect": "deny" },
+    { "action": "edit", "resource": ".gnupg/*", "effect": "deny" },
+    { "action": "edit", "resource": "*/.gnupg/*", "effect": "deny" },
+    // Shell cannot be trusted to resolve paths, so block the plainest reads of
+    // secret trees. Anything obfuscated still gets through; OS perms are the
+    // real wall.
+    { "action": "shell", "resource": "cat */.ssh/*", "effect": "deny" },
+    { "action": "shell", "resource": "cat */.aws/*", "effect": "deny" },
+    { "action": "shell", "resource": "cat *.env*", "effect": "deny" },
+    { "action": "shell", "resource": "cat *secrets*", "effect": "deny" },
+    { "action": "shell", "resource": "cp */.ssh/*", "effect": "deny" },
+    { "action": "shell", "resource": "scp */.ssh/*", "effect": "deny" },
+    { "action": "shell", "resource": "base64 */.ssh/*", "effect": "deny" },
+
+    // Defaults ask before .env reads; keep examples readable.
+    { "action": "read", "resource": "*.env.example", "effect": "allow" },
   ],
 
   "agents": {
