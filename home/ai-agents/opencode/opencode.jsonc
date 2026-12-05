@@ -55,31 +55,10 @@
         ],
       },
     },
-    // Dynamic peak-hours model router: per-agent routes, DeepSeek off-peak, partner model peak.
-    // Routes win per agent; offPeakModel/peakModel stay as shared fallbacks (legacy path)
-    // for any agent listed in "agents" but missing from "routes".
-    {
-      "package": "./plugin/peak-hours-router",
-      "options": {
-        "offPeakModel": "opencode-go/deepseek-v4.1-flash",
-        "peakModel": "opencode-go/qwen3.8-flash",
-        "agents": ["explore", "general"],
-        "routes": {
-          "explore": {
-            "offPeak": "opencode-go/deepseek-v4.1-flash",
-            "peak": "opencode-go/deepseek-v4.1-flash",
-          },
-          "general": {
-            "offPeak": "opencode-go/deepseek-v4.1-flash",
-            "peak": "opencode-go/deepseek-v4.1-flash",
-          },
-        },
-      },
-    },
   ],
 
-  // Default primary model: OpenCode Go DeepSeek V4.1 Flash (cheapest cache reads in the
-  // Go catalog; orchestration lives here, execution is delegated to subagents)
+  // Default primary model: DeepSeek V4 Pro. The parent owns root cause and the final
+  // call, so it is the one seat worth paying above flash; workers stay on flash.
   "model": "opencode-go/deepseek-v4-pro",
 
   // Provider allow-list: savings-first. Deny everything, then allow the OpenCode
@@ -231,8 +210,7 @@
     "explore": {
       "model": "opencode-go/deepseek-v4.1-flash",
     },
-    // Multi-step worker: OpenCode Go DeepSeek V4.1 Flash off-peak, Qwen3.8 Flash peak
-    // (peak-hours-router overrides at runtime; this is the resting default).
+    // Multi-step worker: DeepSeek V4.1 Flash, same pin all day.
     "general": {
       "model": "opencode-go/deepseek-v4.1-flash",
     },
