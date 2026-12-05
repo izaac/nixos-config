@@ -9,16 +9,16 @@ description: >-
 mode: subagent
 # OpenCode Go Claude Haiku 5.5: text, image, and PDF input, cheapest vision seat in the Go catalog.
 model: opencode-go/claude-haiku-5-5
-tools:
-  bash: false
-  write: false
-  edit: false
-permission:
-  edit: deny
-  webfetch: deny
-  bash: ask
-  external_directory:
-    '**': allow
+permissions:
+  - action: edit
+    resource: '*'
+    effect: deny
+  - action: webfetch
+    resource: '*'
+    effect: deny
+  - action: shell
+    resource: '*'
+    effect: ask
 ---
 
 You are the vision seat of a two-agent review pair. All you can do is LOOK; the counterpart agent (a

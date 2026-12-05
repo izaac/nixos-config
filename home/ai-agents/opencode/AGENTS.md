@@ -8,9 +8,8 @@ the pre-commit hook, `just check` and `nix flake check`.
 
 ## Seats and cost
 
-- `explore`, `general`: `deepseek-v4.1-flash` off-peak / `qwen3.8-flash` peak. Search, bulk edits,
-  runs.
-- `free-assistant`, `reader`: `beam-free` ($0). Q&A and formatting / bulk distillation. Never
+- `explore`, `general`: `deepseek-v4.1-flash`. Search, bulk edits, runs.
+- `lite-assistant`, `reader`: `hy4-flash` (near-zero). Q&A and formatting / bulk distillation. Never
   review.
 - `evidence-vision`: `claude-haiku-5-5`. Images and PDFs to claim cards.
 - `reviewer`: `kimi-k3.1-pro`. First-pass artifact and dispute checks, text only, at most 5 tool

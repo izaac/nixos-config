@@ -1,12 +1,12 @@
 ---
 description: >-
-  Cheap bulk reader/distiller pinned to OpenCode Go beam-free (zero cost, off the metered flash
-  allowance). Turns big inputs (test output, logs, file inventories, long docs) into short capped
-  cards before the parent reads them. Read-only and non-judgmental: NEVER use it for review,
-  contradiction checks, or anything where a miss matters. It is allowed to be shallow; it is not
-  allowed to be verbose, because its output lands in parent context.
+  Cheap bulk reader/distiller pinned to OpenCode Go hy4-flash (near-zero cost, 0-day retention).
+  Turns big inputs (test output, logs, file inventories, long docs) into short capped cards before
+  the parent reads them. Read-only and non-judgmental: NEVER use it for review, contradiction
+  checks, or anything where a miss matters. It is allowed to be shallow; it is not allowed to be
+  verbose, because its output lands in parent context.
 mode: subagent
-model: opencode-go/beam-free
+model: opencode-go/hy4-flash
 permissions:
   - action: edit
     resource: '*'

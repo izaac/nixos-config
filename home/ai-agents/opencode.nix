@@ -29,7 +29,7 @@ in {
     # force replaces the hand-made symlink left from the pre-nix setup.
     "opencode/local-protocol.md" = liveLink "local-protocol.md" // {force = true;};
     # Generic subagent defs live in the repo; ffta-* stay hand-managed.
-    "opencode/agents/free-assistant.md" = liveLink "agents/free-assistant.md";
+    "opencode/agents/lite-assistant.md" = liveLink "agents/lite-assistant.md";
     "opencode/agents/reader.md" = liveLink "agents/reader.md";
     "opencode/agents/reviewer.md" = liveLink "agents/reviewer.md";
     "opencode/agents/evidence-vision.md" = liveLink "agents/evidence-vision.md";

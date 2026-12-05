@@ -139,9 +139,6 @@ permissions:
   - action: shell
     resource: 'wc *'
     effect: allow
-  - action: external_directory
-    resource: '**'
-    effect: allow
 ---
 
 You are a first-pass reviewer for authored artifacts (plans, code diffs, fixtures) or disputed

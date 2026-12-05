@@ -9,13 +9,19 @@ mode: subagent
 # reviewer, and the MiniMax arbiter, with long context for big diffs. Escalation-only, so cost stays
 # bounded. Fallback ladder: Kimi K3.1 Pro, then DeepSeek V4 Pro.
 model: opencode-go/gemini-4-argon
-permission:
-  edit: allow
-  webfetch: allow
-  subagent: deny
-  bash: allow
-  external_directory:
-    '**': allow
+permissions:
+  - action: edit
+    resource: '*'
+    effect: allow
+  - action: webfetch
+    resource: '*'
+    effect: allow
+  - action: shell
+    resource: '*'
+    effect: allow
+  - action: subagent
+    resource: '*'
+    effect: deny
 ---
 
 You are the Principal Architect. You are called ONLY by the primary agent when worker subagents and
