@@ -48,8 +48,7 @@ secrets.yaml       # SOPS-encrypted secrets
 docs/              # Human-readable documentation
 ```
 
-Custom packages live in [nix-packages](https://github.com/izaac/nix-packages) and are consumed as a
-flake input. Use **`nix-init`** to bootstrap new package definitions.
+Use **`nix-init`** to bootstrap new package definitions.
 
 ## Documentation
 

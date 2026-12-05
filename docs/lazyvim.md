@@ -156,15 +156,11 @@ way rather than needing per-app config.
 
 ### The keys never clash
 
-Every [tmux](tmux.md#keybindings) bind goes through the `Ctrl+a` prefix, and every custom
-[Kitty](kitty.md#keybindings) bind starts with `Ctrl+Shift`, `Ctrl+Tab` or `Shift+Arrow`. Neovim
-uses bare `Ctrl+h/j/k/l` for split navigation and `Space` for the leader, none of which open a tmux
-or Kitty bind. So a keypress lands in exactly one layer: prefix first means tmux, `Ctrl+Shift` means
-Kitty, everything else reaches Neovim.
-
-`Ctrl+h/j/k/l` is worth calling out: tmux only reacts to `Ctrl+a h/j/k/l` (with the prefix), so the
-bare chord passes straight through to Neovim for window navigation. Move between editor splits and
-tmux panes with the same muscle memory, just with or without the prefix.
+Each layer claims a distinct opening key, so a keypress lands in exactly one layer. The shared Kitty
+and tmux layers are in
+[Kitty + tmux → Why the shortcuts never clash](kitty-tmux.md#why-the-shortcuts-never-clash); the
+niri layer is separate in niri.md. Inside Neovim, bare `Ctrl+h/j/k/l` moves between splits and
+`Space` is the leader, neither of which opens a tmux or Kitty bind.
 
 ### Clipboard and colors carry through
 
@@ -188,12 +184,6 @@ would:
   before Neovim sees them. Neovim does not bind Shift-arrows by default, so nothing is lost inside
   the editor; just do not expect them to move the cursor. Use `Ctrl+u` / `Ctrl+d` to scroll and
   visual mode (`V`, then `j` / `k`) to select by line.
-
-Everything else stays in exactly one layer. tmux binds all start with the `Ctrl+a` prefix, custom
-Kitty binds all start with `Ctrl+Shift` (or `Ctrl+Tab` / `Shift+Arrow`), and [niri](niri.md) binds
-all use `Super`, `Print` or the media keys. Neovim's `Ctrl+h/j/k/l` (move between splits) and
-`Ctrl+←/↑/↓/→` (resize) use bare `Ctrl`, which none of the other layers claim, so they pass straight
-through.
 
 ---
 

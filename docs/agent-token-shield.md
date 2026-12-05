@@ -1,7 +1,6 @@
 # Token Optimization Playbook
 
-> Tier 2 doc: loaded on demand. Consolidated from Anthropic docs, community research, and best
-> practices.
+> Tier 2 doc: loaded on demand. Consolidated from community research and best practices.
 
 ---
 
@@ -19,18 +18,20 @@
 
 ## 2. Context Sizing
 
-- **Stay under 200k tokens**, input price nearly doubles above this on Sonnet/Opus.
+- **Stay under 200k tokens.** Long contexts cost more and degrade recall, so keep the working set
+  small.
 - **Truncate to top content**, first 5k words of long docs usually contain key info.
 - **Tiered architecture:**
   - **Tier 1 (<800 tokens):** Always loaded, identity, rules, quick-start.
-  - **Tier 2 (500–1500 tokens):** On-demand, component docs, API refs, deploy guides.
+  - **Tier 2 (500-1500 tokens):** On-demand, component docs, API refs, deploy guides.
   - **Tier 3 (0 tokens):** Linked, never loaded, full specs, changelogs, generated docs.
 
 ---
 
 ## 3. Preprocessing
 
-- **Haiku for dirty work:** Pre-summarize raw data with Haiku before sending to Sonnet/Opus.
+- **Cheap seat for dirty work:** pre-summarize raw data with `hy4-flash` before sending it to a
+  reasoning seat such as `deepseek-v4-pro` or `kimi-k3.1-pro`.
 - **Semantic chunking:** Use Llama-Index or similar to split docs, retrieve only matching
   paragraphs.
 - **Semantic search before truncate:** Index first, search keywords, pull top matches, don't chop
@@ -40,14 +41,8 @@
 
 ## 4. Session Management
 
-| Action          | Command    | When                              |
-| --------------- | ---------- | --------------------------------- |
-| Clear context   | `/clear`   | Between unrelated tasks           |
-| Compact context | `/compact` | At ~50% context usage             |
-| Check context   | `/context` | Periodically during long sessions |
-| Check usage     | `/usage`   | Monitor token spend               |
-
-- **One chat per task.** Don't mix feature work, debugging, and questions in one window.
+- **One session per task.** Don't mix feature work, debugging, and questions in one session.
+- **Compact or close at ~50% context usage**, and start a fresh session between unrelated tasks.
 - **Subagents for exploration.** They run in separate context, report back summaries.
 - **Specific prompts.** Include file paths, line numbers, error messages. Vague = expensive.
 
@@ -55,31 +50,34 @@
 
 ## 5. Model Selection
 
-| Task Type                                             | Model       | Why             |
-| ----------------------------------------------------- | ----------- | --------------- |
-| File reads, syntax questions, simple refactors        | Haiku       | Fast, cheap     |
-| Complex architecture, multi-file refactors, debugging | Sonnet/Opus | Reasoning power |
+| Task Type                                             | Seat                  | Why                       |
+| ----------------------------------------------------- | --------------------- | ------------------------- |
+| File reads, syntax questions, bulk distillation       | `hy4-flash`           | Near-zero cost            |
+| Routine search, bulk edits, test runs                 | `deepseek-v4.1-flash` | Fast, cheap general work  |
+| First-pass review of an authored artifact             | `kimi-k3.1-pro`       | Focused artifact checks   |
+| Disputes and the single foul-check                    | `minimax-m3`          | Arbitration only          |
+| Complex architecture, multi-file refactors, debugging | `gemini-4-argon`      | Reasoning power           |
+| Images and PDFs to claim cards                        | `claude-haiku-5-5`    | Vision, not text guessing |
 
-**Always set model deliberately.** Never rely on defaults.
+**Always set the seat deliberately.** Never rely on defaults.
 
 ---
 
 ## 6. Prompt Caching
 
-- **Consistent formatting** across requests, same structure triggers cache hits.
-- **Cache reads cost 10% of base input**, massive savings on repeated context.
-- **5-minute default TTL**, refreshed each time cached content is reused.
+- **Consistent formatting** across requests, the same structure gives the provider a stable prefix
+  to cache.
 - **Place static content first**, tools, system, then messages (in that order).
-- **Don't change tool definitions, thinking params, or citations toggle mid-conversation**,
-  invalidates cache.
+- **Do not change tool definitions, thinking parameters, or citation settings mid-conversation**, it
+  invalidates the cached prefix.
+- **Cache rules vary by provider**, check the current pricing page before relying on a saving.
 
 ---
 
-## 7. CLAUDE.md / AGENTS.md Best Practices
+## 7. AGENTS.md Best Practices
 
 - **Keep it short.** For each line ask: "Would removing this cause mistakes?" If not, cut it.
 - **Only include what the agent can't infer** from reading code.
-- **Use `@path/to/file` imports** (Claude Code) to load docs on demand.
 - **Use skills** for domain knowledge that's only sometimes relevant.
 - **Prune regularly.** Treat instruction files like code, review when things go wrong.
 - **Emphasis works.** "IMPORTANT" or "YOU MUST" improves adherence for critical rules.
@@ -88,7 +86,8 @@
 
 ## 8. File Exclusions
 
-Create `.claudeignore` (Claude Code) or equivalent:
+Keep vendored and generated trees out of the agent's search scope so it does not spend tokens
+scanning them. These go in `.gitignore`; OpenCode honors it and already skips `node_modules`:
 
 ```text
 node_modules/
@@ -105,27 +104,15 @@ Less scanning = fewer tokens.
 
 ## 9. Monitoring
 
-| Tool                                                         | Purpose                                      |
-| ------------------------------------------------------------ | -------------------------------------------- |
-| `/usage`                                                     | Session + weekly token totals                |
-| [claude.ai/settings/usage](https://claude.ai/settings/usage) | Dashboard (auto-refreshes)                   |
-| [claude-hud](https://github.com/jarrodwatts/claude-hud)      | Real-time context bar in terminal            |
-| `claude -p "..."`                                            | Headless mode, fewer tokens than interactive |
+- **`opencode run "..."`** starts a fresh headless session, which costs less than carrying a long
+  interactive one.
+- **Watch context growth** during long sessions and compact before it fills.
+- **Review provider usage weekly** to catch a seat being used for the wrong kind of work.
 
 ---
 
 ## 10. Safety
 
-- **Set hard spending limits** in Anthropic console, tiered rate limits + alerts.
+- **Set hard spending limits** with your provider, and add alerts.
 - **Budget per session**, don't let runaway loops drain the account.
 - **Review token usage weekly**, catch inefficiencies early.
-
----
-
-## Sources
-
-- [Anthropic Prompt Caching Docs](https://docs.anthropic.com/en/docs/build-with-claude/prompt-caching)
-- [Anthropic Claude Code Best Practices](https://docs.anthropic.com/en/docs/claude-code/best-practices)
-- [12 Proven Techniques (aslamdoctor.com)](https://aslamdoctor.com/12-proven-techniques-to-save-tokens-in-claude-code/)
-- [Optimize Context by 60% (Medium/Jpranav)](https://medium.com/@jpranav97/stop-wasting-tokens-how-to-optimize-claude-code-context-by-60-bfad6fd477e5)
-- Reddit: u/Grouchy_Subject_2777, u/Capable-Pool759, u/ComfortableHot6840, u/TaskSpecialist5881

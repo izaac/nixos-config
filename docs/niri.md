@@ -118,16 +118,9 @@ not Rust, so the lock screen stays on the battle-tested implementation.
 ### The session wrapper
 
 niri's `spawn-at-startup` launches `ashell-session`, which owns the whole shell lifecycle for the
-session. It starts `awww-daemon`, restores the last wallpaper, then supervises `ashell` itself: a
-crash is restarted after two seconds, five instant failures in a row give up with a notification,
-and a vanished Wayland socket ends the loop rather than respawning into a dead session.
-
-A `flock` guard means only one wrapper runs per session. That matters because this host lingers the
-user manager and sets `KillUserProcesses=false`, so a previous session's processes can outlive
-logout; without the lock a re-login could end up with two bars fighting over the notification and
-tray D-Bus names.
-
-To restart the shell by hand, kill `ashell` and the wrapper brings it back.
+session: `awww-daemon`, wallpaper restore, the supervised `ashell` loop and the `flock` guard that
+keeps a lingering session from starting a second bar. See
+[ashell → Session Wrapper](ashell.md#session-wrapper).
 
 ### Wallpaper & theming
 
@@ -150,18 +143,10 @@ is newer.
 It applies the image, records the choice in `~/.local/state/current-wallpaper` so it survives a
 logout, and then runs [matugen](https://github.com/InioX/matugen) to regenerate the shell palette.
 
-ashell keeps its colors inside `config.toml` and has no separate theme file, so that file is **not**
-managed declaratively. Instead Nix generates a matugen template at
-`~/.config/matugen/templates/ashell.toml` holding the full ashell configuration with only the
-`[appearance]` colors left as placeholders; matugen renders it to `~/.config/ashell/config.toml`,
-and ashell hot-reloads. Layout is therefore declarative and reviewable in git while colors follow
-the wallpaper. Home Manager re-renders that file on every activation, so a rebuild that changes the
-template applies immediately instead of waiting for the next wallpaper.
-
-Semantic colors (`success`, `warning`, `danger`) are pinned to the static Catppuccin palette rather
-than derived from the wallpaper, because a wallpaper-derived "danger" could come out green. Stylix
-still owns application colors (see [kitty](kitty.md), [tmux](tmux.md)), so terminals and GTK apps
-stay on the static Catppuccin Mocha palette.
+Stylix still owns application colors (see [kitty](kitty.md), [tmux](tmux.md)), so terminals and GTK
+apps stay on the static Catppuccin Mocha palette. The template and hot-reload pipeline behind the
+wallpaper-derived ashell colors is documented in
+[ashell → Dynamic Theming](ashell.md#dynamic-theming-matugen).
 
 ### Network indicators
 

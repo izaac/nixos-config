@@ -87,8 +87,10 @@ a rebuild that changes the template applies immediately without waiting for a wa
 niri's `spawn-at-startup` launches `ashell-session`, not `ashell` directly. The wrapper manages the
 full shell lifecycle:
 
-1. Acquires a `flock` guard (`$XDG_RUNTIME_DIR/ashell-session.lock`), which prevents dual-bar races
-   when `KillUserProcesses=false` lets a previous session linger.
+1. Acquires a `flock` guard (`$XDG_RUNTIME_DIR/ashell-session.lock`). This host lingers the user
+   manager and sets `KillUserProcesses=false`, so a previous session's processes can outlive logout;
+   without the lock a re-login could end up with two bars fighting over the notification and tray
+   D-Bus names.
 2. Starts `awww-daemon` (wallpaper renderer) and waits for it to be ready.
 3. Restores the last wallpaper from `~/.local/state/current-wallpaper` (or falls back to the Stylix
    default).

@@ -111,25 +111,9 @@ set unconditionally in their own config instead.
 
 ## Keybinding Hierarchy & Overlap Audit
 
-mpv sits cleanly within the overall desktop hotkey system without key binding collisions:
-
-```text
-┌──────────────────────────────────────────────────────────────────┐
-│ Global WM (Niri): Mod+Return, Mod+B, Mod+E, Mod+Q               │
-│ ┌──────────────────────────────────────────────────────────────┐ │
-│ │ Terminal (Kitty): Ctrl+Shift+t, Ctrl+Shift+n, Ctrl+Shift+f   │ │
-│ │ ┌──────────────────────────────────────────────────────────┐ │ │
-│ │ │ Multiplexer (tmux): Ctrl+a prefix, Ctrl+h/j/k/l (nav)    │ │ │
-│ │ │ ┌──────────────────────────────────────────────────────┐ │ │ │
-│ │ │ │ Editor (LazyVim): <space> leader, h/j/k/l           │ │ │ │
-│ │ │ └──────────────────────────────────────────────────────┘ │ │ │
-│ │ └──────────────────────────────────────────────────────────┘ │ │
-│ └──────────────────────────────────────────────────────────────┘ │
-│ ┌──────────────────────────────────────────────────────────────┐ │
-│ │ Media Player (mpv): Direct focused keys (h/j/k/l, space, q) │ │
-│ └──────────────────────────────────────────────────────────────┘ │
-└──────────────────────────────────────────────────────────────────┘
-```
+mpv sits cleanly within the overall desktop hotkey system without key binding collisions. The shared
+Kitty and tmux layers are documented in [Kitty + tmux](kitty-tmux.md); the niri layer is separate in
+niri.md. What follows is how mpv fits it.
 
 ### Overlap Matrix
 

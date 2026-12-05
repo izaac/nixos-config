@@ -488,20 +488,6 @@ boot.extraModulePackages = [
 
 ## Configuration Optimization Notes
 
-### Current Optimized Setup (2026-02-11)
-
-**Storage Layout:**
-
-- M.2_1: Crucial T705 (PCIe 5.0 from CPU)
-- M.2_2: **Empty** (to avoid GPU bifurcation)
-- M.2_4: WD Black SN850X (PCIe 4.0 from chipset)
-
-**Result:**
-
-- GPU runs at **its full x8 width** (PCIe 4.0, card maximum)
-- Both NVMe drives at full speed
-- No PCIe lane conflicts
-
 ### What NOT to Do
 
 **M.2_2 shares PCIe lanes with the GPU slot** (PCIEX16_1):
@@ -586,11 +572,6 @@ watch -n 1 sensors
 - [AMD Ryzen 9 9950X3D Specifications](https://www.amd.com/en/products/processors/desktops/ryzen/9000-series/amd-ryzen-9-9950x3d.html)
 - [Intel Arc B580 Specifications](https://www.intel.com/content/www/us/en/products/sku/239790/intel-arc-b580-graphics-card/specifications.html)
 - [NixOS Hardware Configuration](https://wiki.nixos.org/wiki/Hardware/Asus)
-
----
-
-_Generated from system introspection on 2026-02-11_ _Last hardware change (2026-11-07): swapped the
-RTX 5060 Ti for an Intel Arc B580 (in-tree `xe` driver, AV1/HEVC/AVC hardware encode)_
 
 ---
 

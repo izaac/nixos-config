@@ -96,6 +96,6 @@ across hosts.
 ## Notes
 
 - tmux receives keys first. Inside a session, keybindings only apply after tmux's own prefix
-  (`Ctrl+b`) or when tmux passes the key through.
+  (`Ctrl+a`) or when tmux passes the key through.
 - `Ctrl+Left` and `Ctrl+Right` also depend on the terminal emulator sending `CSI 1;5C` / `CSI 1;5D`.
   Kitty and most other terminals do; some send nothing at all.
