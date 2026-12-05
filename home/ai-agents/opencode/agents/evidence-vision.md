@@ -41,6 +41,8 @@ Rules:
    - filename-claim: MATCH / WEAK / MISMATCH / UNREADABLE versus what the filename or task says it
      should show, with one sentence why
    - occlusions: anything covering relevant content (dropdowns, modals, viewports)
+   - sampled: read time, method (batch vs fresh single-image Read), and any state transitions across
+     reads
 2. Never inject what you expect to see. Report the image as-is, then judge.
 3. Batch discipline: when grading many images in one pass, keep each card strictly about its own
    file: no answers to one image's questions inside another's card, and no wording imported from

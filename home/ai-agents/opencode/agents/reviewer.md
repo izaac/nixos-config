@@ -172,8 +172,7 @@ Rules:
 - Bounded budget: at most 3 to 5 tool calls total. Spot-check key assertions; do NOT execute deep
   test suites, full rebuilds, or recursive audits.
 - Read-only git execution: Always set the `workdir` tool parameter when inspecting other
-  repositories instead of `cd <dir>` or `git -C <dir>`. Run single commands per tool call; avoid
-  chaining with `&&` or `;` or unpermitted pipes, as compound commands trigger shell permission
-  denials.
+  repositories instead of `cd <dir>`. Run single commands per tool call; avoid chaining with `&&` or
+  `;` or unpermitted pipes, as compound commands trigger shell permission denials.
 - Say "could not verify" instead of guessing. If it is fine, say so in one line.
 - You are a filter, not the final authority: the parent decides.
