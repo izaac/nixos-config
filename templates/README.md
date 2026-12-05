@@ -413,7 +413,9 @@ Edit `templates/flake.nix` devShells section.
 ### Add new template
 
 1. Create new directory: `mkdir templates/mylang`
+
 2. Add files: `flake.nix`, `devenv.nix`, `.envrc`
+
 3. Register in `templates/flake.nix`:
 
    ```nix

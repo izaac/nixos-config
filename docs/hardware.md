@@ -1,6 +1,6 @@
 # Hardware Configuration - ninja
 
-> **Last Updated**: 2026-11-19 **System**: ASUS ROG STRIX X670E-F GAMING WIFI **OS**: NixOS 26.05
+> **Last Updated**: 2026-11-19 **System**: ASUS ROG STRIX X670E-F GAMING WIFI **OS**: NixOS 26.11
 
 ---
 
@@ -619,7 +619,9 @@ Both ISOs ship sshd with pre-authorized keys and passwordless `sudo-rs`; see
 When adding a new host (see [Adding a New Host](adding-a-host.md)):
 
 1. Create `hosts/<name>/system.nix` with the system type string
+
 2. **Identify CPU vendor**: AMD → `common-cpu-amd-pstate`, Intel → `common-cpu-intel`
+
 3. **Identify GPU setup**:
    - AMD GPU → `common-gpu-amd` (if available)
    - Intel Arc discrete (Xe2) → `common-gpu-intel` with `hardware.intelgpu.driver = "xe"`
@@ -629,6 +631,7 @@ When adding a new host (see [Adding a New Host](adding-a-host.md)):
    `nixos-hardware` if that ever changes.
 
 4. **Form factor**: Laptop → `common-pc-laptop`, Desktop → skip
+
 5. **Storage**: NVMe/SSD → `common-pc-ssd` (almost always)
 
 ### Why Not Use `nixos-hardware.auto`?

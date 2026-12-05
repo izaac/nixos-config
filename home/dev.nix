@@ -6,7 +6,7 @@
   osConfig ? {},
   ...
 }: let
-  isWorkstation = (osConfig.mySystem.desktop.enable or false) || pkgs.stdenv.isDarwin;
+  isWorkstation = (osConfig.mySystem.desktop.enable or false) || pkgs.stdenv.hostPlatform.isDarwin;
 
   # gpg-agent runs as a systemd user service that inherits the graphical
   # session environment, so WAYLAND_DISPLAY is always set from its point of
@@ -86,7 +86,7 @@ in {
           _original_use_flake "$@"
           local ret=$?
           PATH_add ${
-          if pkgs.stdenv.isDarwin
+          if pkgs.stdenv.hostPlatform.isDarwin
           then "/run/current-system/sw/bin"
           else "/etc/profiles/per-user/$USER/bin"
         }
@@ -132,7 +132,7 @@ in {
 
         init.defaultBranch = "main";
         credential.helper =
-          if pkgs.stdenv.isDarwin
+          if pkgs.stdenv.hostPlatform.isDarwin
           then "osxkeychain"
           else "libsecret";
         safe.directory = userConfig.dotfilesDirFor pkgs;
@@ -207,7 +207,7 @@ in {
     enable = true;
     enableSshSupport = false;
     pinentry.package =
-      if pkgs.stdenv.isDarwin
+      if pkgs.stdenv.hostPlatform.isDarwin
       then pkgs.pinentry_mac
       else pinentry-auto;
     defaultCacheTtl = 3600;

@@ -24,9 +24,7 @@
     # No Plymouth, no quiet — plain systemd-initrd handles the LUKS prompt.
     consoleLogLevel = 3;
     initrd = {
-      verbose = false;
       systemd = {
-        enable = true;
         tpm2.enable = false;
       };
     };

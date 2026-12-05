@@ -25,8 +25,11 @@ sudo dd if=result/iso/nixos-*.iso of=/dev/sdX bs=4M status=progress oflag=sync
 ## 2. Boot and Connect
 
 1. Boot the target machine from the USB drive (UEFI mode, Secure Boot off).
+
 2. Log in as your user, the ISO includes your account from `users/izaac/`.
+
 3. Network should auto-connect via DHCP on Ethernet.
+
 4. For WiFi:
 
    ```bash

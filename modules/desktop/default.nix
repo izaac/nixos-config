@@ -2,14 +2,12 @@
   config,
   pkgs,
   lib,
-  inputs,
   ...
 }: let
   cfg = config.mySystem.desktop;
 in {
   imports = [
     ./intel.nix
-    inputs.niri-flake.nixosModules.niri
   ];
 
   options.mySystem.desktop = {
@@ -18,19 +16,16 @@ in {
 
   config = lib.mkIf cfg.enable {
     nixpkgs.overlays = [
-      inputs.niri-flake.overlays.niri
-      (import ../../overlays/ashell-unstable.nix inputs)
-      (import ../../overlays/stash-unstable.nix inputs)
+      (import ../../overlays/stash.nix)
     ];
 
     programs = {
       # --- Niri (scrollable-tiling Wayland compositor) ---
-      # nixosModules.niri enables programs.niri, sets the binary cache,
-      # wires the overlay, and auto-imports the home-manager + stylix HM modules.
+      # Native nixpkgs module; the package defaults to pkgs.niri (26.04).
+      # nautilus is excluded below, so don't pull it in for the portal.
       niri = {
         enable = true;
-        # Unstable required for xwayland-satellite integration.
-        package = pkgs.niri-unstable;
+        useNautilus = false;
       };
 
       # Cross-platform LAN file transfer (auto-opens firewall port 53317).
@@ -87,22 +82,15 @@ in {
       login.enableGnomeKeyring = true;
     };
 
-    # Portals — niri's nixos module enables xdg-desktop-portal-gnome.
-    # Chromium/Brave/Electron file dialogs need the GTK portal; add it
-    # explicitly and prefer it for the FileChooser interface.
-    xdg.portal = {
-      extraPortals = [pkgs.xdg-desktop-portal-gtk];
-      config.common = {
-        default = ["gnome" "gtk"];
-        "org.freedesktop.impl.portal.FileChooser" = ["gtk"];
-      };
-    };
+    # Portals: the native programs.niri module enables xdg-desktop-portal-gnome
+    # and, with useNautilus=false, prefers the GTK portal for FileChooser.
+    # Chromium/Brave/Electron file dialogs need the GTK portal too.
+    xdg.portal.extraPortals = [pkgs.xdg-desktop-portal-gtk];
 
-    # Polkit agent for privileged GUI prompts. niri-flake auto-spawns a KDE
-    # polkit agent which races ours and loses every login; mask it so only
-    # the GNOME agent runs (via XDG autostart from polkit_gnome package).
+    # Polkit agent for privileged GUI prompts. polkit_gnome's XDG autostart
+    # entry fires correctly in 26.11 (OnlyShowIn is commented out upstream), so
+    # no explicit service is needed.
     security.polkit.enable = true;
-    systemd.user.services.niri-flake-polkit.enable = lib.mkForce false;
 
     environment = {
       gnome.excludePackages = with pkgs; [
@@ -114,7 +102,7 @@ in {
         adwaita-icon-theme
         libgnome-keyring
         seahorse # GPG/SSH key management
-        gcr # Graphical prompts (GPG, etc.)
+        gcr_4 # Graphical prompts (GPG, etc.)
         pam_gnupg # GPG unlocking
         polkit_gnome
         gparted

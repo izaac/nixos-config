@@ -20,10 +20,10 @@
 
 | Host                   | OS / Platform                         | Role                                   | SOPS Enabled                                                                    | Card Needed at Boot?                                  | Signing & Smartcard Path                                                                                                   |
 | :--------------------- | :------------------------------------ | :------------------------------------- | :------------------------------------------------------------------------------ | :---------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------- |
-| **ninja**              | NixOS 26.05 (`x86_64-linux`)          | Workstation (`workstation.nix`)        | **Yes** (`modules/core/sops.nix`)                                               | **No** (decrypts via `/etc/ssh/ssh_host_ed25519_key`) | `services.pcscd` + `disable-ccid = true` (`home/dev.nix`), `pinentry-auto` (`curses` in tmux/TTY, `gnome3` in Wayland)     |
+| **ninja**              | NixOS 26.11 (`x86_64-linux`)          | Workstation (`workstation.nix`)        | **Yes** (`modules/core/sops.nix`)                                               | **No** (decrypts via `/etc/ssh/ssh_host_ed25519_key`) | `services.pcscd` + `disable-ccid = true` (`home/dev.nix`), `pinentry-auto` (`curses` in tmux/TTY, `gnome3` in Wayland)     |
 | **Mac**                | macOS (`aarch64-darwin`, nix-darwin)  | Laptop (`hosts/Mac/configuration.nix`) | **No** (no sops-nix module; uses `sops` CLI with `~/.config/sops/age/keys.txt`) | **No**                                                | Homebrew cask `gpg-suite-no-mail`, `pinentry-mac` GUI dialog, macOS native CryptoTokenKit/PC/SC (no `disable-ccid` needed) |
 | **snail**              | Slackware 15.0-current (`gpg 2.5.24`) | External Linux host                    | **No**                                                                          | **No**                                                | `rc.pcscd` (`chmod +x`), Polkit rule `/etc/polkit-1/rules.d/20-pcsc-plugdev.rules` for `plugdev`, `pinentry-tty`           |
-| **plex**               | NixOS 26.05 (`x86_64-linux`)          | Headless server (`server.nix`)         | **No** (`sops.enable = false`, `yubikey.enable = false`)                        | **No**                                                | No card attached (`commit.gpgsign = false` if committing locally)                                                          |
+| **plex**               | NixOS 26.11 (`x86_64-linux`)          | Headless server (`server.nix`)         | **No** (`sops.enable = false`, `yubikey.enable = false`)                        | **No**                                                | No card attached (`commit.gpgsign = false` if committing locally)                                                          |
 | **canoe / canoe-niri** | NixOS Live ISO (`hosts/canoe/`)       | Installer / recovery ISOs              | **No** (not deployed hosts)                                                     | **No**                                                | Ephemeral recovery media only                                                                                              |
 
 ---
@@ -38,6 +38,7 @@ the OpenPGP CCID interface.
 - If your primary `~/.gnupg` agent has an active `scdaemon` holding the card and you run a test
   command inside a temporary `GNUPGHOME=/tmp/test-gpg`, the second `scdaemon` will fail with
   `No such device` or `Card error`.
+
 - Always release the card from the active agent before switching `GNUPGHOME`:
 
   ```bash
@@ -238,6 +239,7 @@ Slackware behave differently from NixOS and macOS:
 1. **`scdaemon` Is Built Without `libusb`**: On Slackware, `scdaemon` has no internal CCID driver at
    all. Consequently, `pcscd` is **mandatory** (and `disable-ccid` is unnecessary because internal
    CCID is not compiled in).
+
 2. **`pcsc-lite` Is Built With Polkit (`allow_any=no`)**: The default
    `/usr/share/polkit-1/actions/org.debian.pcsc-lite.policy` sets `<allow_any>no</allow_any>` and
    `<allow_inactive>no</allow_inactive>`, allowing only active local seat sessions

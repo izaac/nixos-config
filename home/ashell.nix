@@ -6,11 +6,10 @@
   ...
 }: let
   # ashell's network/VPN panels are NetworkManager-only, so they show nothing on
-  # a networkd host. The retry loop behind them is fixed in the overlay patch.
+  # a networkd host. The retry loop behind them is fixed in ashell 0.12.1.
   hasNetworkManager = osConfig.networking.networkmanager.enable or false;
 
-  # The system runs niri-unstable; pkgs.niri is stable and would risk an IPC
-  # mismatch against the live compositor.
+  # Point at the running compositor for IPC (native niri 26.04).
   niri = osConfig.programs.niri.package or pkgs.niri;
 
   wallpaperDir = "${config.home.homeDirectory}/Pictures/Wallpapers";
@@ -449,84 +448,86 @@ in {
 
   # Shell-specific wiring. home/niri.nix keeps only what is shell-agnostic, so
   # the shell can change without touching the compositor config.
-  programs.niri.settings = {
+  wayland.windowManager.niri.settings = {
     # Starts awww, seeds the config, then supervises ashell for the session.
-    spawn-at-startup = [
-      {command = [(lib.getExe ashellSession)];}
-    ];
+    spawn-at-startup = lib.getExe ashellSession;
 
     # Only the toast layer carries message content worth hiding from OBS and
     # portal captures; the bar, menus and OSD are harmless. The clipboard menu
     # is worse: it renders the plaintext history, passwords included.
-    layer-rules = [
+    _children = [
       {
-        matches = [
-          {namespace = "^ashell-toast-layer";}
-          {namespace = "^clipboard-menu";}
+        layer-rule._children = [
+          {
+            match._props = {namespace = "^ashell-toast-layer";};
+          }
+          {
+            match._props = {namespace = "^clipboard-menu";};
+          }
+          {block-out-from = "screencast";}
         ];
-        block-out-from = "screencast";
       }
     ];
 
     binds = {
       # --- Launcher ---
-      "Mod+D".action.spawn = ["fuzzel"];
+      "Mod+D".spawn = ["fuzzel"];
       # Alt+Space is the Mac Cmd friendly alias: Mac Cmd forwarding to Linux
       # Super is unreliable, but Option (Alt) passes through cleanly.
-      "Alt+Space".action.spawn = ["fuzzel"];
+      "Alt+Space".spawn = ["fuzzel"];
 
       # --- Session ---
-      "Mod+Ctrl+L".action.spawn = ["lock-now"];
-      "Mod+Shift+P".action.spawn = ["power-menu"];
-      "Mod+V".action.spawn = ["clipboard-menu"];
-      "Mod+Shift+W".action.spawn = ["set-wallpaper" "pick"];
+      "Mod+Ctrl+L".spawn = ["lock-now"];
+      "Mod+Shift+P".spawn = ["power-menu"];
+      "Mod+V".spawn = ["clipboard-menu"];
+      "Mod+Shift+W".spawn = ["set-wallpaper" "pick"];
 
       # No Mod+S or Mod+Shift+N: ashell has no panel-toggle IPC, so the control
       # centre and notifications are reached by clicking their bar modules.
 
       # --- Audio (ashell native IPC, shows its own OSD) ---
       "XF86AudioRaiseVolume" = {
-        action.spawn = ["ashell" "msg" "volume-up"];
-        allow-when-locked = true;
+        spawn = ["ashell" "msg" "volume-up"];
+        _props.allow-when-locked = true;
       };
       "XF86AudioLowerVolume" = {
-        action.spawn = ["ashell" "msg" "volume-down"];
-        allow-when-locked = true;
+        spawn = ["ashell" "msg" "volume-down"];
+        _props.allow-when-locked = true;
       };
       "XF86AudioMute" = {
-        action.spawn = ["ashell" "msg" "volume-toggle-mute"];
-        allow-when-locked = true;
+        spawn = ["ashell" "msg" "volume-toggle-mute"];
+        _props.allow-when-locked = true;
       };
       "XF86AudioMicMute" = {
-        action.spawn = ["ashell" "msg" "microphone-toggle-mute"];
-        allow-when-locked = true;
+        spawn = ["ashell" "msg" "microphone-toggle-mute"];
+        _props.allow-when-locked = true;
       };
 
       # Media transport has no ashell IPC equivalent, so it goes through MPRIS.
-      "XF86AudioPlay".action.spawn = ["playerctl" "play-pause"];
-      "XF86AudioNext".action.spawn = ["playerctl" "next"];
-      "XF86AudioPrev".action.spawn = ["playerctl" "previous"];
+      "XF86AudioPlay".spawn = ["playerctl" "play-pause"];
+      "XF86AudioNext".spawn = ["playerctl" "next"];
+      "XF86AudioPrev".spawn = ["playerctl" "previous"];
 
       # --- Brightness (laptops; ashell native IPC + OSD) ---
       "XF86MonBrightnessUp" = {
-        action.spawn = ["ashell" "msg" "brightness-up"];
-        allow-when-locked = true;
+        spawn = ["ashell" "msg" "brightness-up"];
+        _props.allow-when-locked = true;
       };
       "XF86MonBrightnessDown" = {
-        action.spawn = ["ashell" "msg" "brightness-down"];
-        allow-when-locked = true;
+        spawn = ["ashell" "msg" "brightness-down"];
+        _props.allow-when-locked = true;
       };
 
       # --- Compact-keyboard fallbacks (no media keys) ---
       # The Fn layer already emits XF86Audio{Mute,LowerVolume,RaiseVolume}, so
       # only the rest needs mirroring.
       "Mod+F4" = {
-        action.spawn = ["ashell" "msg" "microphone-toggle-mute"];
-        allow-when-locked = true;
+        spawn = ["ashell" "msg" "microphone-toggle-mute"];
+        _props.allow-when-locked = true;
       };
-      "Mod+F5".action.spawn = ["playerctl" "play-pause"];
-      "Mod+F6".action.spawn = ["playerctl" "previous"];
-      "Mod+F7".action.spawn = ["playerctl" "next"];
+      "Mod+F5".spawn = ["playerctl" "play-pause"];
+      "Mod+F6".spawn = ["playerctl" "previous"];
+      "Mod+F7".spawn = ["playerctl" "next"];
     };
   };
 }

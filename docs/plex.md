@@ -1,6 +1,6 @@
 # Hardware Configuration - plex
 
-> **Last Updated**: 2026-09-06 **System**: PELADN Intel N100 Mini PC **OS**: NixOS 26.05
+> **Last Updated**: 2026-09-06 **System**: PELADN Intel N100 Mini PC **OS**: NixOS 26.11
 
 ---
 

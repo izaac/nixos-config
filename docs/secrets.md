@@ -217,6 +217,7 @@ systemd.user.services.example = {
    ```
 
 2. Add it to `.sops.yaml` as a new alias and include in the relevant `creation_rules`.
+
 3. Re-encrypt every affected file (run from a machine that can already decrypt):
 
    ```bash
@@ -316,8 +317,8 @@ creation_rules:
       - age:
           - *user_ninja
           - *user_mac
-          - *user_newhost   # add new editor key
-          - *host_newhost   # add new host key
+          - *user_newhost # add new editor key
+          - *host_newhost # add new host key
 ```
 
 ### 3. Re-encrypt all secrets with `sops updatekeys`

@@ -202,10 +202,16 @@ in {
     ];
 
     services = {
-      scx = {
+      scx-loader = {
         enable = true;
-        scheduler = lib.mkDefault "scx_lavd";
-        extraArgs = lib.mkDefault ["--autopilot"];
+        config = {
+          default_sched = "scx_lavd";
+          scheds = {
+            scx_lavd = {
+              auto_mode = ["--autopilot"];
+            };
+          };
+        };
       };
       joycond.enable = false;
       input-remapper.enable = false;

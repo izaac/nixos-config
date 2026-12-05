@@ -5,14 +5,14 @@
   osConfig ? {},
   ...
 }: let
-  isWorkstation = (osConfig.mySystem.desktop.enable or false) || pkgs.stdenv.isDarwin;
+  isWorkstation = (osConfig.mySystem.desktop.enable or false) || pkgs.stdenv.hostPlatform.isDarwin;
   # systemd user units are Linux-only, so the janitor timer is guarded.
-  withJanitor = isWorkstation && !pkgs.stdenv.isDarwin;
+  withJanitor = isWorkstation && !pkgs.stdenv.hostPlatform.isDarwin;
 
   # Live-linked to the repo working tree: edits apply with no rebuild.
   # Clone location differs per host: bare dir on Linux, ~/repos on macOS.
   repoDir =
-    if pkgs.stdenv.isDarwin
+    if pkgs.stdenv.hostPlatform.isDarwin
     then "${config.home.homeDirectory}/repos/nixos-config"
     else "${config.home.homeDirectory}/nixos-config";
   opencodeRepoDir = "${repoDir}/home/ai-agents/opencode";

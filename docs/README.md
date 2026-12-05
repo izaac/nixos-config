@@ -6,7 +6,7 @@
 - [Hardware Configuration (ninja)](hardware.md)
 - [Hardware Configuration (plex)](plex.md)
 - [Host Configuration (Mac)](mac.md)
-- [nixpkgs-unstable Usage Reference](nixpkgs-unstable.md)
+- [Overlay Registry](overlays.md)
 - [Security & Hardening](security.md)
 - [Secret Management](secrets.md)
 - [GitHub SSH Host Key Pinning](known-hosts.md)

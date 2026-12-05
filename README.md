@@ -1,15 +1,15 @@
 # NixOS Configuration
 
-Personal flake managing two NixOS hosts (`ninja`, `plex`) and a nix-darwin Mac. Tracks **nixos-26.05
+Personal flake managing two NixOS hosts (`ninja`, `plex`) and a nix-darwin Mac. Tracks **nixos-26.11
 stable**. Custom packages live in a separate [nix-packages](https://github.com/izaac/nix-packages)
 repo consumed as a flake input.
 
 ## Overview
 
-- **OS:** NixOS 26.05 (stable) + nix-darwin 26.05 (Mac)
+- **OS:** NixOS 26.11 (stable) + nix-darwin 26.11 (Mac)
 - **DM:** [tuigreet](https://github.com/tuigreet/tuigreet) (greetd) with YubiKey U2F
-- **Compositor:** [Niri](https://github.com/YaLTeR/niri) (scrollable-tiling Wayland) via
-  [niri-flake](https://github.com/sodiboo/niri-flake)
+- **Compositor:** [Niri](https://github.com/YaLTeR/niri) (scrollable-tiling Wayland), native nixpkgs
+  module
 - **Shell of the desktop:** [ashell](https://github.com/MalpenZibo/ashell) on every Linux host (bar,
   control center, notifications, OSD; Rust + iced), with fuzzel, swaylock, swayidle,
   [stash](https://github.com/NotAShelf/stash) filling the gaps.

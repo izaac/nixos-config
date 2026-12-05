@@ -6,7 +6,7 @@
   ...
 }: let
   system = pkgs.stdenv.hostPlatform.system;
-  isWorkstation = (osConfig.mySystem.desktop.enable or false) || pkgs.stdenv.isDarwin;
+  isWorkstation = (osConfig.mySystem.desktop.enable or false) || pkgs.stdenv.hostPlatform.isDarwin;
   hasBluetooth = osConfig.mySystem.core.bluetooth.enable or false;
 in {
   home.packages = with pkgs;
@@ -88,7 +88,7 @@ in {
       # --- CLOUD & CONTAINERS ---
       kubernetes-helm
       kubectl
-      kdash # was k9s (Go) → kdash (Rust)
+      k9s # kdash removed from nixpkgs 26.11 (unstable upstream tags)
       k3d
       (oxker.overrideAttrs (_old: {doCheck = false;})) # skip broken macOS snapshot tests
       skopeo
@@ -111,18 +111,18 @@ in {
       cloudflared
       opencode
     ]
-    ++ lib.optionals pkgs.stdenv.isLinux [
+    ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
       fuse3
     ]
-    ++ lib.optionals (pkgs.stdenv.isLinux && isWorkstation) [
+    ++ lib.optionals (pkgs.stdenv.hostPlatform.isLinux && isWorkstation) [
       appimage-run
       wl-clipboard
       dwarfs
     ]
-    ++ lib.optionals (pkgs.stdenv.isLinux && hasBluetooth) [
+    ++ lib.optionals (pkgs.stdenv.hostPlatform.isLinux && hasBluetooth) [
       bluetuith
     ]
-    ++ lib.optionals pkgs.stdenv.isDarwin [
+    ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin [
       # GNU userland for Linux-parity in interactive shell.
       # Aliased (not PATH-prepended) so scripts using BSD defaults stay intact.
       coreutils

@@ -53,7 +53,7 @@
         HostName = "github.com";
         User = "git";
         IdentityFile =
-          if pkgs.stdenv.isDarwin
+          if pkgs.stdenv.hostPlatform.isDarwin
           then ["~/.ssh/id_ed25519"]
           else ["~/.ssh/id_ed25519_sk"];
       };

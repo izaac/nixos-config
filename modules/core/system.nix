@@ -78,15 +78,15 @@ in {
       power-profiles-daemon.enable = lib.mkForce false;
 
       # Limit journal size to prevent unbounded /var/log growth
-      journald.extraConfig = ''
-        SystemMaxUse=2G
-        MaxRetentionSec=1month
-      '';
+      journald.settings.Journal = {
+        SystemMaxUse = "2G";
+        MaxRetentionSec = "1month";
+      };
     };
 
-    # Don't let NTP block graphical.target — time sync can happen after login.
-    # mkForce because the upstream service unit attaches to time-sync.target.
-    systemd.services.ntpd-rs.wantedBy = lib.mkForce [];
+    # Start ntpd-rs in the background at multi-user, not on time-sync.target, so
+    # it syncs without delaying the graphical session.
+    systemd.services.ntpd-rs.wantedBy = lib.mkForce ["multi-user.target"];
 
     # Auto-purge /tmp files older than 7 days
     systemd.tmpfiles.rules = [

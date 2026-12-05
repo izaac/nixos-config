@@ -197,7 +197,7 @@
   # both entries to launch Kitty explicitly, matching the yazi/btop pattern in
   # home/shell/env.nix. The vim alias resolves to Neovim (viAlias/vimAlias), so
   # both entries open the same editor.
-  xdg.desktopEntries = lib.mkIf pkgs.stdenv.isLinux (let
+  xdg.desktopEntries = lib.mkIf pkgs.stdenv.hostPlatform.isLinux (let
     editorMimeTypes = [
       "text/plain"
       "text/markdown"

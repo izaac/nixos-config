@@ -15,7 +15,7 @@
         QA_INFRA_DIR = "${config.home.homeDirectory}/repos/qa-infra-automation";
         PROTON_PASS_KEY_PROVIDER = "fs";
       }
-      // lib.optionalAttrs pkgs.stdenv.isLinux {
+      // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         # Idiomatic single switch so every Electron/Chromium app runs natively
         # on Wayland (niri) instead of XWayland. Replaces per-app ozone flags.
         # Linux-only: meaningless on macOS.
@@ -25,7 +25,7 @@
     # Propagate user-local bin dirs to every launcher — niri spawn, desktop
     # entries, systemd user units — not just interactive bash.
     sessionPath =
-      lib.optionals pkgs.stdenv.isDarwin [
+      lib.optionals pkgs.stdenv.hostPlatform.isDarwin [
         "/opt/homebrew/bin"
       ]
       ++ [
@@ -46,7 +46,7 @@
       set net:connection-takeover yes
     '';
 
-    desktopEntries = lib.mkIf pkgs.stdenv.isLinux {
+    desktopEntries = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
       yazi = {
         name = "Yazi";
         exec = "kitty yazi %u";

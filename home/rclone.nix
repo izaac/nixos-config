@@ -77,7 +77,7 @@
     rcPort = 5573;
   };
 in {
-  config = lib.mkIf pkgs.stdenv.isLinux {
+  config = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
     home.packages = let
       inherit (ulCrypt) unit mountPoint remote cacheDir rcPort;
 

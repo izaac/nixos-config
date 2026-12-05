@@ -69,7 +69,7 @@
   };
 
   services = {
-    # scx_lavd is configured in gaming/default.nix (mkDefault)
+    # scx_lavd is configured in gaming/default.nix (services.scx-loader)
 
     logind.settings.Login = {
       HandleSuspendKey = "ignore";

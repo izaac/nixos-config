@@ -3,7 +3,7 @@
   osConfig,
   ...
 }: let
-  isDarwin = pkgs.stdenv.isDarwin;
+  isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
 
   # Capability detection: derived from actual system config so new hosts
   # inherit the right layout automatically. No hostname hardcoding.

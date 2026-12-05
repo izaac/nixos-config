@@ -5,7 +5,7 @@
   osConfig ? {},
   ...
 }: let
-  isWorkstation = (osConfig.mySystem.desktop.enable or false) || pkgs.stdenv.isDarwin;
+  isWorkstation = (osConfig.mySystem.desktop.enable or false) || pkgs.stdenv.hostPlatform.isDarwin;
 
   cavemanSrc = pkgs.fetchFromGitHub {
     owner = "JuliusBrussee";

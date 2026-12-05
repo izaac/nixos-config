@@ -1,20 +1,15 @@
 {
   pkgs,
   lib,
-  inputs,
   modulesPath,
   ...
 }: {
   imports = [
     ./base.nix
     (modulesPath + "/installer/cd-dvd/installation-cd-graphical-base.nix")
-    inputs.niri-flake.nixosModules.niri
   ];
 
   isoImage.edition = "niri";
-
-  # niri-flake's overlay provides niri-stable/niri-unstable packages.
-  nixpkgs.overlays = [inputs.niri-flake.overlays.niri];
 
   # niri is Wayland-native; the graphical-base X server would race on tty1.
   services.xserver.enable = lib.mkForce false;

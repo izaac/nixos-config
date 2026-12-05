@@ -1,10 +1,10 @@
 # Niri Compositor
 
 > **Host**: Linux (`ninja`) **Defined in**: [`home/niri.nix`](../home/niri.nix),
-> `programs.niri.settings`
+> `wayland.windowManager.niri.settings`
 
 [Niri](https://github.com/YaLTeR/niri) is the scrollable-tiling Wayland compositor on the Linux
-host, wired in through [niri-flake](https://github.com/sodiboo/niri-flake). It owns the outermost
+host, wired through the native nixpkgs `programs.niri` module (niri 26.04). It owns the outermost
 layer of the desktop: monitors, workspaces, windows and global hotkeys. The terminal stack
 ([Kitty](kitty.md) with [tmux](tmux.md) inside it) lives one level down, launched by niri and never
 competing for the same keys. See
@@ -30,10 +30,10 @@ The tables below document the bindings on that host.
 ## X11 apps (xwayland-satellite)
 
 niri is Wayland-only, so X11 clients such as Steam reach it through
-[xwayland-satellite](https://github.com/Supreeeme/xwayland-satellite). niri-flake spawns it
-automatically once `xwayland-satellite.path` is set in `home/niri.nix`.
+[xwayland-satellite](https://github.com/Supreeeme/xwayland-satellite). niri spawns it automatically
+once `xwayland-satellite.path` is set in `home/niri.nix`.
 
-The binary is the plain upstream `pkgs.xwayland-satellite` (0.8.3 on the 26.05 channel). It used to
+The binary is the plain upstream `pkgs.xwayland-satellite` (0.8.3 on the 26.11 channel). It used to
 carry a local patch that dropped the override-redirect popup focus added in v0.8.2; that patch is
 gone and the stock binary is back.
 
@@ -61,9 +61,9 @@ is drawn over another one, and no window reacts except the one that already had 
 First seen on kernel `7.4.0-rc5` with the `xe` driver (Arc B580). The tell is that `Mod+Left`
 changes focus but the cursor never moves. Logging out and back in clears it.
 
-`warp-mouse-to-focus` is now disabled in [`home/niri.nix`](../home/niri.nix) to remove the trigger.
-Click to focus, `Mod+Arrow`, and scrolling are unaffected; the pointer simply stays where you left
-it.
+`warp-mouse-to-focus` is left at niri's default (off) in [`home/niri.nix`](../home/niri.nix) to
+remove the trigger. Click to focus, `Mod+Arrow`, and scrolling are unaffected; the pointer simply
+stays where you left it.
 
 ---
 
@@ -153,12 +153,8 @@ wallpaper-derived ashell colors is documented in
 ashell's network and VPN support talks only to NetworkManager. `ninja` runs systemd-networkd with
 `networking.networkmanager.enable` forced off, so those indicators are omitted there.
 
-The service behind them cannot be disabled from the config, and upstream retries a failed backend
-connection every five seconds for the whole session with no backoff and no give-up. On a host with
-neither NetworkManager nor iwd that is a permanent loop: roughly 17k D-Bus round trips and 3 MB of
-log a day. The overlay in `overlays/ashell-unstable.nix` carries a patch adding exponential backoff
-and a six-attempt limit, after which the service parks. Re-check that patch against
-`src/services/network/mod.rs` on every ashell bump.
+ashell 0.12.1, now from `nixos-26.11` stable, fixed the five-second retry loop by waiting on D-Bus
+`NameOwnerChanged`, so no local patch is needed.
 
 ### Focus & move
 

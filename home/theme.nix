@@ -7,7 +7,7 @@
   # Stylix handles standard theming now.
   # Manual overrides go here.
 
-  config = lib.mkIf pkgs.stdenv.isLinux {
+  config = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
     home = {
       # Set custom icon for Games folder
       activation.setGamesIcon = lib.hm.dag.entryAfter ["writeBoundary"] ''

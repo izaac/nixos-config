@@ -7,19 +7,9 @@
 
   inputs = {
     nix-flatpak.url = "github:gmodena/nix-flatpak";
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
-    nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
-    # Pinned to an explicit rev, not a branch, so `nix flake update` cannot
-    # move it. overlays/patches/ashell-network-backoff.patch rewrites ashell's
-    # network service state machine, so it breaks whenever upstream touches
-    # that file: 0.10.0 added a field to `State::Active` and broke it already.
-    # Floating this input means a routine `just up` can fail the build.
-    #
-    # This rev ships ashell 0.11.0. To bump ashell deliberately: move the rev,
-    # rebuild, and refresh the patch if it no longer applies.
-    nixpkgs-ashell.url = "github:nixos/nixpkgs/a322c65bf7233456788a9ebf03bc067db7dc090a";
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     sops-nix = {
@@ -40,11 +30,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     stylix = {
-      url = "github:danth/stylix/release-26.05";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-    niri-flake = {
-      url = "github:sodiboo/niri-flake";
+      url = "github:danth/stylix/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     treefmt-nix = {
@@ -54,7 +40,7 @@
     darwin = {
       # Repo moved from LnL7 to the nix-darwin org; release branch must
       # match the nixpkgs release.
-      url = "github:nix-darwin/nix-darwin/nix-darwin-26.05";
+      url = "github:nix-darwin/nix-darwin/nix-darwin-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     claude-skills = {

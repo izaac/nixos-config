@@ -26,7 +26,7 @@ in {
   # Repo checkout differs per platform: ~/nixos-config on Linux,
   # ~/repos/nixos-config on the Darwin Mac. Pass pkgs to pick the right one.
   dotfilesDirFor = pkgs:
-    if pkgs.stdenv.isDarwin
+    if pkgs.stdenv.hostPlatform.isDarwin
     then "/Users/${username}/repos/nixos-config"
     else "/home/${username}/nixos-config";
 }

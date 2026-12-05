@@ -117,8 +117,10 @@ OpenPGP Card 3.4 supports on-card KDF, which hashes the PIN on the host before s
 CCID so the raw ASCII digits never cross the bus.
 
 - **Current Status on Card `27683426`**: `KDF setting ......: off`
+
 - **When to Enable**: KDF can be enabled on a clean card or when resetting PINs to default, because
   enabling KDF changes the byte representation the card expects and invalidates existing raw PINs.
+
 - **How to Enable (Reference Only)**: If resetting PINs in the future via `gpg --card-edit`:
 
   ```text

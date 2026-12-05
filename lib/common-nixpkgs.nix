@@ -1,13 +1,10 @@
-# nixpkgs settings shared by every host (NixOS and Darwin). Platform-specific
-# overlays are appended by lib/mkSystem.nix; nixpkgs.overlays merges across
-# modules.
+# nixpkgs settings shared by every host (NixOS and Darwin). nixpkgs.overlays
+# merges across modules, so host-specific overlays can be appended elsewhere.
 inputs: {
   nixpkgs = {
     config.allowUnfree = true;
     overlays = [
       (import ../overlays/opencode.nix inputs)
-      (import ../overlays/smug-unstable.nix inputs)
-      (import ../overlays/tailscale-unstable.nix inputs)
     ];
   };
 }

@@ -16,12 +16,5 @@ inputs.nixpkgs.lib.nixosSystem {
     inputs.disko.nixosModules.disko
     inputs.stylix.nixosModules.stylix
     (import ./common-nixpkgs.nix inputs)
-    {
-      # Linux-only overlays on top of the shared list.
-      nixpkgs.overlays = [
-        (import ../overlays/deno-unstable.nix inputs)
-        (import ../overlays/envfs-unstable.nix inputs)
-      ];
-    }
   ];
 }

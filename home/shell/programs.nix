@@ -71,8 +71,10 @@
       enableZshIntegration = true;
       enableBashIntegration = false;
       defaultCommand = "fd --type f";
-      fileWidgetCommand = "fd --type f";
-      changeDirWidgetCommand = "fd --type d";
+      fileWidget.command = "fd --type f";
+      changeDirWidget.command = "fd --type d";
+      # Atuin owns Ctrl-R; empty command disables fzf's history binding.
+      historyWidget.command = "";
     };
 
     bat = {

@@ -43,7 +43,7 @@
       # --- AUDIO ---
       pw-lowlat = "PIPEWIRE_LATENCY='512/48000' ";
     }
-    // lib.optionalAttrs pkgs.stdenv.isDarwin {
+    // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
       ls = "${pkgs.coreutils}/bin/ls --group-directories-first --color=auto";
       sed = "${pkgs.gnused}/bin/sed";
       grep = "${pkgs.gnugrep}/bin/grep --color=auto";

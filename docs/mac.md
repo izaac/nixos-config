@@ -80,8 +80,8 @@ sudo pmset -b sleep 0    # Undo with: sudo pmset -b sleep 15
 `podman machine` on macOS uses the `libkrun` provider, which shells out to `krunkit` on `$PATH`.
 Because Homebrew's `podman` formula does not ship `krunkit`:
 
-1. `krunkit` is provided from `nixpkgs-unstable` via overlay
-   [`overlays/krunkit-unstable.nix`](../overlays/krunkit-unstable.nix).
+1. `krunkit` 1.3.2 comes from `nixos-26.11` stable; the old unstable overlay is gone. 1.3.2 fixes
+   the rootful podman socket (`/run/podman/podman.sock`).
 2. EFI firmware paths are linked into the system profile with
    `environment.pathsToLink = ["/share/krunkit"]`.
 3. Homebrew installs the `podman` CLI tool (`homebrew.brews = ["podman"]`).
