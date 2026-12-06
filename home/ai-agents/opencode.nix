@@ -34,12 +34,14 @@ in {
     "opencode/agents/reviewer.md" = liveLink "agents/reviewer.md";
     "opencode/agents/evidence-vision.md" = liveLink "agents/evidence-vision.md";
     "opencode/agents/architect.md" = liveLink "agents/architect.md";
-    # V2 loads configured plugin directories via index.ts; the entrypoint
-    # re-exports the implementation file beside it.
+    # V2 loads local plugin directories via their index.ts entrypoint; each of
+    # these directories holds its plugin in that file, no separate impl module.
     # Retry-hook fallback chain between the Go seats.
     "opencode/plugin/model-fallback" = liveLink "plugin/model-fallback";
     # Shell guard: no tracing near credential paths.
     "opencode/plugin/no-trace-guard" = liveLink "plugin/no-trace-guard";
+    # Prompt guard: per-call caveman/delegation reminder plus output cap.
+    "opencode/plugin/protocol-guard" = liveLink "plugin/protocol-guard";
   };
 
   # Storage janitor. Session history, logs and tool-output spill grow without

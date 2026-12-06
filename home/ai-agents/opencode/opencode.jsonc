@@ -32,13 +32,15 @@
   "instructions": ["~/.config/opencode/local-protocol.md"],
 
   // Runtime plugins. model-fallback walks the chain when the primary keeps
-  // failing; the caveman + delegation protocols are enforced via
-  // agents.build.system below, not a plugin.
+  // failing; the caveman + delegation protocols live in agents.build.system
+  // below, and protocol-guard re-injects them on every model call.
   "plugins": [
     // Delegation/review/escalation rules live in agents.build.system (primary)
-    // and AGENTS.md (subagents); no plugin injects them.
+    // and AGENTS.md (subagents); protocol-guard re-injects them per call.
     // Rejects shell commands that trace while referencing credential paths.
     "./plugin/no-trace-guard",
+    // Re-injects the caveman/delegation protocol before every model call.
+    "./plugin/protocol-guard",
     {
       "package": "./plugin/model-fallback",
       "options": {
