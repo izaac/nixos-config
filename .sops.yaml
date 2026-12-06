@@ -1,70 +1,41 @@
 keys:
-  # User keys, for editing secrets from each workstation. Derived from each
-  # machine's user SSH key via `ssh-to-age < ~/.ssh/id_ed25519.pub`.
-  - &user_ninja age16ac3y79srzrcjapnqr08ddfqtjxuncz94qs3k7j62r8lyfr88yzsl2u6el
-  - &user_mac age1c2tvqnc3gu3vhgvyfa8yqhl5jts2mpmzf442cqmpqesacdpr69sq9dzdqd
-  # Classical host key, a rollback recipient until the Phase 3 cutover.
-  # Derived from /etc/ssh/ssh_host_ed25519_key.pub. No longer a boot decryptor.
-  - &host_ninja age1cjc00x0g5mhejndsh3ljz09ukkl38kutd692aatd3qw0jrmxx3sq4tk5av
   # Post-quantum hybrid identities (ML-KEM-768 + X25519), from `age-keygen -pq`.
   # host_ninja_pq: boot-time decryption via sops.age.keyFile.
   - &host_ninja_pq age1pq100pkzxenpamttxd8janmt0rz05w9etagygxsx2z44gp08xg0ln695992e9gyx2ty2qzhaw72rmdhr87tdlx8504h4f84zknqdz6hglhx5vzccsa85t9srz7wrnnq45y2culq30n4kd0q5sry5y5f4g9rrpj54xdt78pd7wzy0j2vwq0kcfgsgqqjvjddt24u3mqsjn5qyuae0dcf6fy7h7ujj2dmlysj3esx8vnpqkyur6cc3xy2pg45qzwtcgqsxzj8v8pgvckrvudxnh5tegh0jvgsvgmuqpymyvt5tx2fjqgdzw2t02zlsvjkj5lm9n3jeymusg5n2vcda9uztr0kepptqerv8fz0jj5vaqmgqg8zj3nz4ps4psxwuvkyuta4d7rednzq85zvesfl4z3egfeej39qnhul9994x0ps89xfensfykktrfmws273dp3lpw70lsuvvuqreqqsjl3t8gtp3ca3pynsdeneqjusxw6g8j4df7pwnec6emhjyq8fwqk6vzqes7kp6rgkdtxh5nr7e2x6yuh9x3q5sssel89htjy3ry55njvcxxr4mh7tde7z94h5ht4a5xz2599sy8qmg9wsp9642xntng6nll99gzjv47pqd2mk0ttkm24v7h9y2q6fyg8es64rqrjg4jgv4my60ppevupehsqz624jzz0jse7rxkvxp32tnw7pv8hp7u4rne2dyv28jthnk8a3e0e0c88jtukpnze6a7wv5m4qepkm7yy4z5q9rhruagq89sznyd0t3z556q90pyg4zuwh079mwhwz5p3tng4masv2g9srepwm8jkpd2czxatge07ppn4kkyc3v484yv3ahcn6hym4c69s08dmzsmj7j44wcjy9pqtcy3tcq5s4jzntdyelmp8gaucxv0sq59y48d3wh9s2q7pzv2kd6ws2v02epmg3qrlgwn39r6kvswf596gwccmkj5t52ywyxrn4evxsl6k9d2vqkgzad3lugsr60mrr88vttnkldwjppzkgqr6sj758g2cdrlm4dye2py0jhu6d6tc3njxvgvk5wfdpu3679cgpz73rvq5fqx2y78zw7qy2mrxwu0nwlyhzvse5j7ytzuct04mcw8vphvlrxp95gndk4qhqsq4g7qmjpg70fqvm3xmmg6zcf3yakw93n7q534zwar0l9ynajcujmjn3seaz4zfxq6qtwt6w8q4xn3rhmmzy6ge6743ukw9dlrungc2c4vncrmxfjzkjgs4eqdt6ujc8e9xqpvqm9acz9fsne3y2plytrjlxfq57y089yntrhvz0c6qh8x0ktfzqzrl6py8tt54az9hrtj38fv29z580drs0e440kvj9y7k9r5tx7a0c66e93vnytwgkl0wtpvmsg5jujc9dzpq205trhht3wdesenq8vcmfvenwmlntt6kndjjagz2zff23t4pp9ph3gtyx56wcgjcjs3u4uggjkgrwg7kwwrnkyt89ertlugx9exn0gfkyp67qva92kwtmnxxwanyrm6xr0z222fanc52wx4zsdj6nj24fn9d620g3xruzsqz5mvmxd42z0s9sf02fq6hpakfqwzkk7ct5qqjrzzyscz6cnt8taamedjr4guxcegww7ra7zjgvqh9swr3yyxl663jmk24zlkqvwxeg96jej7gxw3uthzjl5d3tdj4gkrynxwyjuhwqsp9hp5t5hhf2dley6rgjvla5wjy0uxrmzd25q4040u30f5dn2s5ykees78g0sz0g2tq8gv0fvsxpgcptsxsfteykk3shgphsl9jmh4nwrryj2vvhp728qrarv8k40pqp5cl8utrkhu8hsh67x7jqq5rzar675njhxkgla93gnjw08apre6wmzdv9nrsp6k22hm6tjggjahnlyj3jun7mm9v4z9s2urqfung
   # Editor PQ identities: one per workstation.
   - &user_ninja_pq age1pq1ud6f5xfuzl5pj3cq5zjr4ae0cmcy8c5thk625gshyaf0xrrfxejzp4rmfd80qs9kvkfhu2nc5du5p99ch066x0hvhsqzxqw976yyy92uv7uvwlfa8yj2qgcfjaj5w8xnzvgkv94tlxcss2cnrsn2uv34z52d5vpxklptp99czacg50zkwnxddgzgq3fhk4jwdtdc2e8zwz7de3tdzxmvqwuxkmkg7qf9k5q3yenq9339mxrmwlg2t7p68ek9tdn8dzrprcwxy32th4d2pp89svpv25h0hq78y2emltk43rn85hrrpyjzl3ywgerqeq4xga3d9j9hk5eczygxd82tn2wcrpmh9xae3xuvhykzfdn8uq7ff58qjq8uz93uysjnwueu7hv6drr5qaxp67ync4sulkqul5q45e65gh4vye4cxqqeeerf7wptnaleqkf09wkmxf99mrssevtshq72p03w5fhqp5af4em2ka9vclr35nya57prusu2ewg3kn2srtmytt44ryzt0szcju5skrnqe46gqfyzm266fxa8suyz7r7tqcwcknnd3g0j4zem55cjweg53gd0hnqpejl0vm90zuxffpa9zxufqw8k7ekevwdmjn9gg6e5eemysqqpcf5v6za45z7flma69yczx7a8csaxxquxgfjt2yycp3dvx7e7c5pttgrsz2q4qu76tkmtjwjakpjfxc6xxhdf5vyynfgevyvyks09rpmhlug4eyj4k66m5nek3sv0n8xfzgecwqsmy37dxqq7q4hkr5exx426a6kj20uxf8432xvej5ky7z6fgxf2kv7kfyhv6wf7pa3pnu2pr80rrqznqud4g2khg7r9tzfe3mcmk7r7k4kgywnszqycnesrxq9dfkr3c5hccs4hqrykqz69payecrnnc8d56wee2uazelejkvj9wjqt3nmxjxkhrgses9jtwqnew3k2hnkg8d0k52g058qqxty54l4599sh0t907vc7ztaq97yv4syh8r0fdzg022qj0z2q6znmddyzn2mk6pgj7my2tgaj9wxfem6mywkzspfehjc6uefuz2rm8awurvqwsz79ecjm5xsmhatzk20vw25ffvuguyt057pkwrypnrhhsdc8h9p2ezrnffncg49kvkc4s9t4kkne0da5qewzwnerjv9qrq287f62jjtx7kzgfkvr9w0x8jwqp3tnsmqyrn2gh7pug336w8xrdx507469ljs8m29zn0vkeq2rnzns3f9ggtrf99atrtymnyzp3fstscuz7e459zn5qaaprdw8263q6g9w9qu6vsvhwkpt5dhzyq2d952r073r5d69r2kswwmgpvpzq3rakh99t8mtgqu3wljcw7tewx2kertrq9hhzgrlhdn38w8eh2da9dt8juwcxr47z3l4j5l0t6fajpc6n3gyxv4fxsj7qghq7c5qhnxft6csgu4h8da4mjsaz5qnpap2hf8eye5jvz3etnx3sf2aemsffuwjyqngkrwnk3gd222w6hwftk4kksadg67tc4rlhyncgf53n258tx5lq38j229ly9gzlvgnudgeeu0vx93rg60wl990t2t6j4hhqg3gjrqunjlhx2gsgxyqpjm83d4lcdjgzauseag0ecfykmzuqs6e8r7fnx3yg3xxavtrrs2m2rtdnzlgfg32sdpc5prmem4y2tdgwleu03n3p2a4f2epuwktqet8nvlv2vzmf6ceksvfn6zsyezv9d6ddxvfmz6pnk6pyn4y4vlxqkr3ggw40k48nz9rd6g6g4g70q0nftqyg25td4gek884gjvu5dejqjx56fmnx6qxd975r5576yf46qa0nath350mr3yg50jyjru9dscsy99qg88dfd6s58qyxdnu3jq26rrzu9t2s0fce2glsh67nzkzc5s0wshcxtzm
   - &user_mac_pq age1pq1x3dffpwv3c5zze0hxds957msxh5k6jgxrkw0qzrk56cv0f6u23gyxva8shp8kfr7zwp27k5qqz9g7v4ccwqaxxkrwkrqhfrvsjpnv4nxzawdwkpshf5xhfucz5umn68h46l0dddrs3uzfprssnq86dzzkr6qhv2wtxlta9mse5euymvt47p4sw5ndt9l0dz2c04ypknnzv52e0qcznx9mjpyfnrs2xxz8ehefyfxzxc97p5k82q28tcy4pwtvwh8hvdmfdc5trcrj9xkpcacjzf2g9f93xc85jw28jh2th7at8syzahqek3cfh4emayhdx5xdy9pjkenesrhuxmgkv2ewhht2h6qsftwcwav0j3urruyhqju9phu0qgsn3ru04vxn3e8qya9j6p6jyh4l2az2s4jhjzgydc5ktp0ugsvwjeujsr3c6nmf44h26qcjkyz07t0yey3fe4kezs7xgknwjwttu3ypud2jmrv8sxq55snx45x4a5m5js2r7yx3utl257rds7tdcssdn3vvyu9zlssr8nlxa4nkqdxjwkzwpqzx439zlkrqzgw94q25w72tfrcx7aqskwl9ywlypm5ylr492zjc6h8zlhrqgc8nkdztwt9nw5vj32gcs0eyq8kf5rqxz4qertjee6q2fgvqdf92g67h4f6cv0rdpxlwvzlp2jw0hrfc3y8rwj5pchjxntq3vxwnzglfwvp685985ppzzljz2wep6elwc4qc56nwtaakt2pa2t5uzdewsseady64s7dkw2gvxdwv5dpdur4ffum4yemjqvkx89447snyjw99z6ncknuqp2jywr8n3ryyy7qv5u8fsmrymt8vuwjn0r60gvtg8eyz5gfryfvz4p26qtgq7rc34fstysay9r4gdwdpyk0plycxlx6f5p8sdhs6mzhacj3j4zte2m93yek3szqfd752sgnuu2unke2cktn0dwnpw0k7uppvc36lgcrpawk5akywwfcnpfs97rp99n3x2cq89xuy2ffa5re2wguvlw5nmjuq82zxsjk3wzd55qf5f4sequxsfyywkaf3f3dht5u4uysxcmwwc2gu5mhlu4gdew9dn6gppj58s7swc27f3gmlwyyytwrvavms7hunp7k2zyfxudv9jpkc8uzc4gwpguh43rjx8u8hntekvnrhnrslxxf575802ygea8e9dh2fyz40tyf7wtl0nu62y2yv5829va7jep7rkyax2y5ykkxtcfczjdmuxuajpjfscdte4qgqr6z2p9qyc5ea3r8c8qhv3l4elc9vlnu0wrmufg9afj40lx5x8urv6tc429ulgr69mtztlvr3cy55cupsx5yv9yvcezr7uyvjxat0yrxu4y9n2slw7qy0mmqghw3e049cm9d9xfnx2ztaz46j72e80jfu4a8n6nx2hat003vh4xcnw6alpe6nd52sxdkg68yxtjkghv73vmuqp42nh6e9jh8860gy8cvwe6hreefgywrxttcqnkrh83jdfl4vg5mau2eqnvx05dxr2hjz39clf2hk6mxqlzmecr7z9ud4pd6prqssqnplatrhcpgn3yuvfk2ffyq46y4nsre5a85r2ypfj097w585tj5rt3nnawec6dwvpqrewau709hpv9vc7l73n7ksak49ug92tfmyumqjjsqveh023sjva3hhnmjdwvser64snqpevsjwdzkwhtq3htkczzavfdlve4spntr5hyza87jr43svve7ps09yuvpp6qrl7axg7a0gsctdwkun4f4r02p5ed6q9max27cmfnjmp3cyzmyptgnzd3lck7nmscnpek9vscfkyyx8k89x5zvj2ts7ac79rp8lt2wx38t6jywajtuujzx80ah2jk0ghujywp6y3xczsc2l4at337kkqj3stfxs4lv2yrn9u075zma
-  # YubiKey GPG master key (OpenPGP applet, breakout/panic card).
-  # Break-glass recipient: any one of the age recipients OR this key can
-  # decrypt, because all of them sit in the same key_groups entry.
-  - &yubikey 12D77955660CBE15071B7DB73183124333AB684C
+  # Break-glass: an offline copy of any PQ identity above (kept with the
+  # offline backups) decrypts every file if all machines are lost.
 creation_rules:
   # Common secrets, readable by every host and every editor.
   - path_regex: secrets/common\.yaml$
     key_groups:
       - age:
-          - *user_ninja
-          - *user_mac
-          - *host_ninja
           - *user_ninja_pq
           - *user_mac_pq
           - *host_ninja_pq
-        pgp:
-          - *yubikey
   # Per-host slots, pre-wired so adding host-specific secrets is a one-step
   # `sops secrets/<host>.yaml` away. Same recipients today; tighten when each
   # host gets its own host key.
   - path_regex: secrets/ninja\.yaml$
     key_groups:
       - age:
-          - *user_ninja
-          - *user_mac
-          - *host_ninja
           - *user_ninja_pq
           - *user_mac_pq
           - *host_ninja_pq
-        pgp:
-          - *yubikey
   - path_regex: secrets/plex\.yaml$
     key_groups:
       - age:
-          - *user_ninja
-          - *user_mac
-          - *host_ninja
           - *user_ninja_pq
           - *user_mac_pq
           - *host_ninja_pq
-        pgp:
-          - *yubikey
   # Shared-drive credentials: the ulozto account plus the ul-crypt keys.
   # Consumed by snail, which has no NixOS module, so it is decrypted on a
   # host that holds a key and piped over SSH.
   - path_regex: secrets/rclone\.yaml$
     key_groups:
       - age:
-          - *user_ninja
-          - *user_mac
-          - *host_ninja
           - *user_ninja_pq
           - *user_mac_pq
           - *host_ninja_pq
-        pgp:
-          - *yubikey
