@@ -73,6 +73,9 @@ in {
     ddcutil
     sbctl
     (lib.hiPrio uutils-coreutils-noprefix)
+    (lib.hiPrio uutils-findutils)
+    (lib.hiPrio uutils-hostname)
+    # GNU cp and install stay: uutils cp 0.13 has open --parents bugs.
   ];
 
   hardware.i2c.enable = true;
