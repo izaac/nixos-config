@@ -27,13 +27,25 @@ in {
     inputs.nixos-hardware.nixosModules.common-pc-ssd
   ];
 
-  # VM variant: neutral GPU stack, no sops secrets.
-  virtualisation.vmVariant = _force.mkForceManyIf true {
-    services.xserver.videoDrivers = ["modesetting"];
-    hardware = {
-      graphics.extraPackages = [];
-    };
-    sops.gnupg.home = "/tmp/gnupg";
+  # VM variant: neutral GPU stack, no sops secrets. sops is disabled here (not
+  # merely pointed at a missing key) so boot activation does not try to decrypt
+  # secrets that do not exist in the VM.
+  virtualisation.vmVariant = lib.mkMerge [
+    (_force.mkForceManyIf true {
+      services.xserver.videoDrivers = ["modesetting"];
+      hardware = {
+        graphics.extraPackages = [];
+      };
+    })
+    {
+      mySystem.core.sops.enable = false;
+    }
+  ];
+
+  # The disko-layout VM (`just vm`) is a separate submodule from vmVariant, so
+  # disable sops there too. No secrets exist in a fresh disko test VM.
+  virtualisation.vmVariantWithDisko = {
+    mySystem.core.sops.enable = false;
   };
 
   # Host deltas: gaming clocks, thermal guard.

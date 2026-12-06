@@ -175,6 +175,11 @@
       hostChecks
       // (nixpkgs.lib.optionalAttrs (system == "x86_64-linux") {
         formatting = treefmtEval.${system}.config.build.check self;
+        # Post-quantum sops boot-decryption regression test.
+        sopsPqBoot = import ./tests/sops-pq-boot.nix {
+          inherit pkgs;
+          inherit (inputs) sops-nix;
+        };
         # Caveman protocol guard: the rule must survive any instruction-file trim.
         # The pre-commit hook and `just check` assert the same sentences.
         caveman = pkgs.runCommandLocal "caveman-protocol-guard" {} ''
