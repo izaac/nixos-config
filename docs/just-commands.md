@@ -24,6 +24,7 @@ just <command>
 | `just check`                            | Run flake checks (treefmt)                   | `nix flake check`                                                       |
 | `just fmt`                              | Format all files (treefmt)                   | `nix fmt`                                                               |
 | `just vm`                               | Build and prep the Ghost-Cave                | `nix build .#nixosConfigurations.ninja.config.system.build.vmWithDisko` |
+| `just vm-nixos-init`                    | Run the LUKS-root + nixos-init VM tests      | `nix build path:./tests/vm/nixos-init#tests.<name>`                     |
 | `just clean`                            | Remove old system generations                | `nh clean all --keep 5`                                                 |
 | `just up`                               | Update all flake inputs and switch           | `nix flake update && just gcroots && nh os switch . --update`           |
 | `just up-nixpkgs`                       | Update only nixpkgs (full channel) + switch  | `nix flake update nixpkgs && just gcroots && nh os switch .`            |

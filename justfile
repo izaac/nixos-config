@@ -48,6 +48,10 @@ vm:
         nix build .#nixosConfigurations.ninja.config.system.build.vmWithDisko --no-link --print-out-paths
         # To run: ./result/bin/run-ninja-vm
 
+# Run the standalone LUKS-root + nixos-init VM tests
+vm-nixos-init:
+        nix build --no-link path:./tests/vm/nixos-init#tests.baseline path:./tests/vm/nixos-init#tests.withNixosInit
+
 # Clear the jungle (Cleanup)
 clean:
         nh clean all --keep 5
