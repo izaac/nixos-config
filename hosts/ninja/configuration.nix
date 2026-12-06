@@ -17,6 +17,7 @@ in {
     ./udev-igc-fix.nix
     ./boot.nix
     ./kernel.nix
+    ./nixos-init.nix
     ./performance.nix
     ./audio.nix
     ./chromium.nix
