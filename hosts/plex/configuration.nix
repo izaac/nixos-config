@@ -299,8 +299,17 @@ in {
     });
   '';
 
-  # Fuse support for rclone mounts
-  programs.fuse.userAllowOther = true;
+  # Fuse support for rclone mounts.
+  #
+  # `enable` is explicit because the nixpkgs 26.11 bump flipped the
+  # `programs.fuse.enable` default from true to false. Without it the module
+  # no longer writes /etc/fuse.conf (so `user_allow_other` is absent) and no
+  # longer creates the fusermount3 setuid wrapper, which broke the rclone
+  # --allow-other mount run as a non-root user. See docs/plex.md.
+  programs.fuse = {
+    enable = true;
+    userAllowOther = true;
+  };
 
   # Transcode scratch directory.
   #
