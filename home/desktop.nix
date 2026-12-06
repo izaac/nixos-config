@@ -45,6 +45,7 @@ in {
     # General Software
     snapshot # GTK Camera App (Rust)
     inputs.nix-packages.packages.${system}.sparrow
+    inputs.nix-packages.packages.${system}.davish # Server management over SSH
     ffmpeg-full
 
     # File manager + archives + preview thumbnailers
