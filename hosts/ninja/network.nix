@@ -90,10 +90,12 @@
 
     services.wpa_supplicant.enable = false;
 
-    # Only wait for eno1 (static IP) — don't block boot on all interfaces
+    # Only wait for eno1 (Pi-hole DHCP reservation); don't block boot on all
+    # interfaces. The I225-V (igc) takes ~6s to gain carrier and finish its
+    # DHCPv4 lease, so a 5s timeout races it and fails wait-online spuriously.
     network.wait-online = {
       anyInterface = true;
-      timeout = 5;
+      timeout = 15;
     };
   };
   programs.nm-applet.enable = false;
