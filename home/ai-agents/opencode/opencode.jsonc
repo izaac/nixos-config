@@ -59,9 +59,10 @@
     },
   ],
 
-  // Default primary model: DeepSeek V4 Pro. The parent owns root cause and the final
+  // Default primary model: GLM-5.3. The parent owns root cause and the final
   // call, so it is the one seat worth paying above flash; workers stay on flash.
-  "model": "opencode-go/deepseek-v4-pro",
+  // DeepSeek V4 Pro was retired from this seat after poor interaction quality.
+  "model": "opencode-go/glm-5.3",
 
   // Provider allow-list: savings-first. Deny everything, then allow the OpenCode
   // Go seats and local project/ancestor provider definitions. Every external
