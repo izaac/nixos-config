@@ -1,10 +1,11 @@
-# Stage 1 of the nixos-init rollout, ninja only.
+# nixos-init rollout, ninja only.
 #
 # nixos-init replaces the bash activation script with a declarative boot path.
 # It requires two prerequisites: an overlay-mounted /etc and a declarative
-# user/group manager instead of the perl update-users-groups.pl script. Enable
-# them here first and validate on metal before stage 2 flips the init system
-# itself.
+# user/group manager instead of the perl update-users-groups.pl script. Stage 1
+# (etc overlay plus userborn) was validated on metal 2026-12-06. Stage 2 flips
+# the init system itself and was enabled after the VM test passed
+# (just vm-nixos-init).
 _: {
   # Enabled after the /.rw-etc migration was run on metal (see below). Keep the
   # migration block: it documents how to rebuild the upperdir if it ever goes
@@ -75,19 +76,19 @@ _: {
   #    host key fingerprint must be the pre-boot values, and the network
   #    connections and samba credentials must still work.
 
-  # BLOCKED: systemd.sysusers cannot manage normal users on 26.11. Enabling it
-  # fails eval with "izaac is a normal user. systemd-sysusers doesn't create
-  # normal users, only system users", independent of users.mutableUsers. The
-  # compatible manager is userborn (handles normal users and mutable users);
-  # enabling it is a one-line swap, but it changes user management behaviour,
-  # so it needs an explicit decision.
+  # userborn is the user and group manager. systemd.sysusers cannot manage
+  # normal users on 26.11: enabling it fails eval because a regular (non
+  # system) user is declared, and sysusers only creates system users,
+  # independent of users.mutableUsers. It stays disabled below.
   #
   # When userborn is enabled, sops-nix automatically switches to systemd
   # activation instead of the old activation script, so no extra work is
   # needed for secrets.
-  # systemd.sysusers.enable = true;
-  # services.userborn.enable = true;
+  services.userborn.enable = true;
 
-  # Stage 2, enable only after stage 1 is validated on metal:
-  # system.nixos-init.enable = true;
+  # sysusers stays disabled, see above.
+  # systemd.sysusers.enable = true;
+
+  # Stage 2: the init system itself.
+  system.nixos-init.enable = true;
 }
