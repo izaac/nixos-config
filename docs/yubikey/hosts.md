@@ -102,10 +102,11 @@ Work top to bottom. Steps 1 to 7 make signing work, step 8 makes the machine par
    `tag.gpgsign true`, real `user.name` and `user.email`.
 7. **Prove it**: `echo t | gpg --clearsign -u 0x3183124333AB684C > /dev/null`. PIN, then touch. Then
    commit once and check `git log --show-signature -1`.
-8. **Only if this machine also decrypts sops at boot**: it needs its own age recipient. Add its host
-   SSH key (converted with `ssh-to-age`) or its user age key to `.sops.yaml`, run `sops updatekeys`
-   for every file, and set `sops.age.sshKeyPaths` or `sops.age.keyFile` in its module. A machine
-   with the sops module enabled and no recipient fails activation with "no key found".
+8. **Only if this machine also decrypts sops at boot**: it needs its own PQ age recipient. Generate
+   a host identity with `age-keygen -pq`, install it at `/var/lib/sops-nix/key.txt`, add the
+   recipient to `.sops.yaml`, run `sops updatekeys` for every file, and set `sops.age.keyFile` in
+   its module (sshKeyPaths cannot be PQ). A machine with the sops module enabled and no recipient
+   fails activation with "no key found".
 
 Never copy `~/.gnupg` from another machine. The public key plus the card is the entire setup.
 

@@ -132,9 +132,9 @@ The architecture satisfies four operational goals:
    `user.signingkey = 0x3183124333AB684C` and `commit.gpgsign = true`. GnuPG automatically selects
    the card-resident signing subkey `54321CB1563EE61E`.
 4. **SOPS Break-Glass ([sops-break-glass.md](sops-break-glass.md))**: `.sops.yaml` places
-   `*user_ninja`, `*user_mac`, `*host_ninja`, and `*yubikey` inside a single `key_groups` entry
-   (boolean OR). Boot uses `/var/lib/sops-nix/key.txt` silently; emergency recovery uses subkey
-   `D1034A1D44262BC0` on the YubiKey.
+   `*user_ninja_pq`, `*user_mac_pq`, and `*host_ninja_pq` inside a single `key_groups` entry
+   (boolean OR). Boot uses `/var/lib/sops-nix/key.txt` silently; emergency recovery uses an offline
+   copy of a PQ identity kept with the offline backups.
 5. **Backups & Primary Key Strip ([backup-recovery.md](backup-recovery.md))**: The primary secret
    key is exported to `~/gpg-master.asc` (passphrase-protected, `0600`) and printed on paper via
    `paperkey` (89 lines, 2 pages, verified via round-trip restore). Once copied to an offline flash

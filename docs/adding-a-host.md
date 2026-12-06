@@ -204,8 +204,8 @@ creation_rules:
   - path_regex: secrets/myhost\.yaml$
     key_groups:
       - age:
-          - *user_ninja
-          - *user_mac
+          - *user_ninja_pq
+          - *user_mac_pq
           - *host_myhost
 ```
 
@@ -216,8 +216,8 @@ creation_rules:
 **Build fails:** Check that all imports in `configuration.nix` are correct and that required files
 (e.g., `disko.nix`) exist.
 
-**Secrets not decrypting:** Verify the host's SSH key is in `.sops.yaml` and that `sops-nix` is
-configured in the host's `configuration.nix`.
+**Secrets not decrypting:** Verify the host's PQ age recipient is in `.sops.yaml` and that
+`sops-nix` is configured in the host's `configuration.nix`.
 
 ## See Also
 

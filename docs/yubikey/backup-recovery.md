@@ -313,8 +313,8 @@ ssb>  rsa4096/D1034A1D44262BC0 2026-11-21 [E] [expires: 2028-11-20]
 # 2. Verify daily signing still works via the YubiKey
 echo "post-strip clearsign test" | gpg --clearsign
 
-# 3. Verify break-glass SOPS decryption still works via the YubiKey
-SOPS_AGE_KEY_FILE=/dev/null sops -d secrets/common.yaml > /dev/null && echo "SOPS break-glass OK"
+# 3. Verify break-glass SOPS decryption still works via the offline PQ key
+SOPS_AGE_KEY_FILE=/path/to/offline-pq-key sops -d secrets/common.yaml > /dev/null && echo "SOPS break-glass OK"
 ```
 
 ### Rollback (Temporarily Restoring the Primary Key)
@@ -418,7 +418,8 @@ gpg --edit-key 12D77955660CBE15071B7DB73183124333AB684C
 #   key N -> keytocard -> slot 2 -> key N -> key M (old D1034A1D44262BC0) -> revkey -> save
 ```
 
-Then prove break-glass still works: `SOPS_AGE_KEY_FILE=/dev/null sops -d secrets/common.yaml`.
+Then prove break-glass still works:
+`SOPS_AGE_KEY_FILE=/path/to/offline-pq-key sops -d secrets/common.yaml`.
 
 **Authentication (`[A]`, slot 3)**
 
@@ -474,7 +475,7 @@ new token, a quiet half hour.
    may coexist during the transition), and any `ed25519-sk` SSH credential, which is disposable and
    simply gets regenerated on the new token.
 9. **Verify on each host.** `gpg --card-status`, one `git commit -S`, one
-   `SOPS_AGE_KEY_FILE=/dev/null sops -d secrets/common.yaml`.
+   `SOPS_AGE_KEY_FILE=/path/to/offline-pq-key sops -d secrets/common.yaml`.
 10. **Strip again.** `gpg --delete-secret-keys <fpr>`, `gpg --card-status`, then confirm `sec#` plus
     three stubs. Shred the restored export.
 11. **Update the record.** Inventory table, status table, expiry calendar, and the drive copy of the

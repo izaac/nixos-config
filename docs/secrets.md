@@ -55,17 +55,14 @@ persists to disk. It only lives in `/run/secrets/` (tmpfs) at runtime.
 
 `.sops.yaml` defines named recipients via YAML aliases:
 
-| Alias            | What it is                                | Lives on                                                   | Used for                           |
-| ---------------- | ----------------------------------------- | ---------------------------------------------------------- | ---------------------------------- |
-| `&user_ninja`    | Age key derived from ninja user SSH key   | `~/.config/sops/age/keys.txt`                              | Editing secrets from ninja         |
-| `&user_mac`      | Age key derived from Mac user SSH key     | `~/.config/sops/age/keys.txt` (Linux path) + macOS symlink | Editing secrets from Mac           |
-| `&host_ninja`    | Classical age key from ninja host SSH key | `/etc/ssh/ssh_host_ed25519_key`                            | Rollback recipient (until Phase 3) |
-| `&host_ninja_pq` | PQ age key (ML-KEM-768 + X25519)          | `/var/lib/sops-nix/key.txt`                                | Boot-time decryption               |
-| `&user_ninja_pq` | PQ age key (ML-KEM-768 + X25519)          | `~/.config/sops/age/keys.txt`                              | Editing secrets from ninja         |
-| `&user_mac_pq`   | PQ age key (ML-KEM-768 + X25519)          | `~/.config/sops/age/keys.txt`                              | Editing secrets from Mac           |
+| Alias            | What it is                       | Lives on                      | Used for                   |
+| ---------------- | -------------------------------- | ----------------------------- | -------------------------- |
+| `&host_ninja_pq` | PQ age key (ML-KEM-768 + X25519) | `/var/lib/sops-nix/key.txt`   | Boot-time decryption       |
+| `&user_ninja_pq` | PQ age key (ML-KEM-768 + X25519) | `~/.config/sops/age/keys.txt` | Editing secrets from ninja |
+| `&user_mac_pq`   | PQ age key (ML-KEM-768 + X25519) | `~/.config/sops/age/keys.txt` | Editing secrets from Mac   |
 
 **Property to preserve:** every secrets file MUST list at least one editor recipient (e.g.
-`*user_mac`) so a human can always rekey. Without that you'd need a host to be online to recover,
+`*user_mac_pq`) so a human can always rekey. Without that you'd need a host to be online to recover,
 which defeats the point.
 
 ---
@@ -215,11 +212,11 @@ systemd.user.services.example = {
 1. Get the age recipient:
 
    ```bash
-   # For a USER key:
-   ssh-to-age < ~/.ssh/id_ed25519.pub
+   # For an editor key (run on the workstation; prints the age1pq1 recipient):
+   age-keygen -pq
 
-   # For a HOST key (run on the new host):
-   cat /etc/ssh/ssh_host_ed25519_key.pub | ssh-to-age
+   # For a host boot key (install at /var/lib/sops-nix/key.txt):
+   age-keygen -pq
    ```
 
 2. Add it to `.sops.yaml` as a new alias and include in the relevant `creation_rules`.
@@ -236,10 +233,9 @@ systemd.user.services.example = {
 ### Initial setup on a new editor machine
 
 ```bash
-# 1. Derive the user age private key from your SSH private key
+# 1. Generate an editor PQ age identity (appended next to any existing identity)
 mkdir -p ~/.config/sops/age
-nix shell nixpkgs#ssh-to-age -c bash -c \
-  'ssh-to-age -private-key -i ~/.ssh/id_ed25519 > ~/.config/sops/age/keys.txt'
+age-keygen -pq >> ~/.config/sops/age/keys.txt
 chmod 600 ~/.config/sops/age/keys.txt
 
 # 2. macOS only: symlink to the macOS-native sops path
@@ -264,21 +260,21 @@ need to edit `.sops.yaml` to start using them. Just `sops secrets/ninja.yaml` an
 picks up automatically.
 
 Today both per-host rules list the same recipients (ninja and plex share the ninja host key). When
-plex gets its own host key, split the rule into `&host_ninja` and `&host_plex` and narrow the
+plex gets its own host key, split the rule into `&host_ninja_pq` and `&host_plex_pq` and narrow the
 per-host rules accordingly.
 
 ---
 
 ## Troubleshooting
 
-| Symptom                                                | Likely cause                                                  | Fix                                                                                                     |
-| ------------------------------------------------------ | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `no identity matched any of the recipients`            | Your private key isn't in `.sops.yaml`, or sops can't find it | Verify `age-keygen -y ~/.config/sops/age/keys.txt` is listed as a recipient                             |
-| `no identity matched ...` on Mac only                  | Missing macOS symlink                                         | `ln -sf ~/.config/sops/age/keys.txt ~/Library/Application\ Support/sops/age/keys.txt`                   |
-| sops-nix activation fails at rebuild                   | Host SSH key isn't a recipient                                | Get `age` from `cat /etc/ssh/ssh_host_ed25519_key.pub \| ssh-to-age`, add to `.sops.yaml`, `updatekeys` |
-| Edited a secret on host A, host B still sees old value | Host B hasn't rebuilt                                         | `just build` on host B; `/run/secrets/` regenerates at activation                                       |
-| Added new recipient but Mac still can't decrypt        | Forgot `sops updatekeys`                                      | Run `sops updatekeys secrets/<file>.yaml` from a machine that already decrypts                          |
-| Moved a file between rules and decryption broke        | File header still encrypted for old rule's recipients         | `sops updatekeys` re-syncs the header to match the matching rule                                        |
+| Symptom                                                | Likely cause                                                  | Fix                                                                                   |
+| ------------------------------------------------------ | ------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `no identity matched any of the recipients`            | Your private key isn't in `.sops.yaml`, or sops can't find it | Verify `age-keygen -y ~/.config/sops/age/keys.txt` is listed as a recipient           |
+| `no identity matched ...` on Mac only                  | Missing macOS symlink                                         | `ln -sf ~/.config/sops/age/keys.txt ~/Library/Application\ Support/sops/age/keys.txt` |
+| sops-nix activation fails at rebuild                   | Host PQ key missing at `/var/lib/sops-nix/key.txt`            | Restore the host PQ key from backup to that path, `0600 root:root`                    |
+| Edited a secret on host A, host B still sees old value | Host B hasn't rebuilt                                         | `just build` on host B; `/run/secrets/` regenerates at activation                     |
+| Added new recipient but Mac still can't decrypt        | Forgot `sops updatekeys`                                      | Run `sops updatekeys secrets/<file>.yaml` from a machine that already decrypts        |
+| Moved a file between rules and decryption broke        | File header still encrypted for old rule's recipients         | `sops updatekeys` re-syncs the header to match the matching rule                      |
 
 ---
 
@@ -290,23 +286,20 @@ annually).
 ### 1. Generate new key on the affected machine
 
 ```bash
-# User age key (for editing):
+# Editor PQ age key (for editing):
 mkdir -p ~/.config/sops/age
-nix shell nixpkgs#ssh-to-age -c bash -c \
-  'ssh-to-age -private-key -i ~/.ssh/id_ed25519 > ~/.config/sops/age/keys.txt'
+age-keygen -pq >> ~/.config/sops/age/keys.txt
 chmod 600 ~/.config/sops/age/keys.txt
 
-# Get new public recipient:
-nix shell nixpkgs#ssh-to-age -c ssh-to-age < ~/.ssh/id_ed25519.pub
+# The recipient is the age1pq1 public key age-keygen prints.
 # Output: age1...
 ```
 
 ```bash
-# Host SSH key (for boot decryption); run on the affected host:
-ssh-keygen -t ed25519 -f /etc/ssh/ssh_host_ed25519_key -N ""
-# Get new public recipient:
-cat /etc/ssh/ssh_host_ed25519_key.pub | nix shell nixpkgs#ssh-to-age -c ssh-to-age
-# Output: age1...
+# Host PQ key (for boot decryption); run on the affected host:
+age-keygen -pq
+# Install the private half at /var/lib/sops-nix/key.txt (root:root, 0600)
+# and add the printed age1pq1 recipient to `.sops.yaml`.
 ```
 
 ### 2. Add new recipient to `.sops.yaml`

@@ -1,7 +1,11 @@
 # SOPS Break-Glass Decryption with YubiKey
 
-> **Last Updated**: 2026-11-21 **Hardware**: YubiKey 5.7.1 (OpenPGP applet 3.4) **Hosts**: ninja,
-> Mac, snail
+> **STATUS (2026-12-06): historical for sops.** The PGP recipient was removed from all sops files in
+> the Phase 3 PQ cutover. Sops break-glass is now an offline copy of a PQ age identity (one of the
+> three `age1pq1` recipients, kept with the offline backups; test with
+> `SOPS_AGE_KEY_FILE=<offline-pq-key> sops -d secrets/common.yaml`). The YubiKey remains the git
+> signing key, so the procedures below still apply to signing. **Last Updated**: 2026-11-21
+> **Hardware**: YubiKey 5.7.1 (OpenPGP applet 3.4) **Hosts**: ninja, Mac, snail
 
 ---
 

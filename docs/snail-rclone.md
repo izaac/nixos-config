@@ -59,14 +59,15 @@ just print usage.
 ## Key Handling: Two Modes
 
 The crypt keys and the ulozto account live in `secrets/rclone.yaml` under the key `ul_conf`,
-encrypted to the three age recipients and the YubiKey (OR group, same shape as
-`secrets/common.yaml`, see [sops-break-glass](yubikey/sops-break-glass.md)).
+encrypted to the three post-quantum age recipients (OR group, same shape as `secrets/common.yaml`,
+see [sops-break-glass](yubikey/sops-break-glass.md)).
 
 Provision the encrypted copy, which is safe to keep on snail:
 
 ```bash
-# from ninja or any host with a sops key
-sops -d secrets/rclone.yaml | ssh snail 'umask 077; mkdir -p ~/.config/ul; cat > ~/.config/ul/rclone.yaml'
+# from ninja or any host with the repo. Copy the encrypted file as-is; do NOT decrypt
+# it, because ulc expects ~/.config/ul/rclone.yaml to stay sops-encrypted.
+cat secrets/rclone.yaml | ssh snail 'umask 077; mkdir -p ~/.config/ul; cat > ~/.config/ul/rclone.yaml'
 ```
 
 ### Ephemeral (recommended on snail)
