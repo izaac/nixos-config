@@ -107,29 +107,37 @@ nixos-install --flake github:izaac/nixos-config#ninja --no-root-password
 This pulls the full `ninja` configuration from GitHub including the Intel Arc (Xe) GPU stack, the
 niri desktop, all packages, and Home Manager config. Set the user password when prompted.
 
+Before rebooting, install the host PQ age key so the first boot can decrypt secrets. The target root
+is still mounted at `/mnt`:
+
+```bash
+sudo install -D -m 600 -o root -g root /path/to/host-ninja-pq.key /mnt/var/lib/sops-nix/key.txt
+```
+
 ## 5. Post-Installation
 
 1. Reboot and remove the USB drive.
 2. Enter your LUKS passphrase at the boot prompt.
 3. Log in to the niri desktop.
 
-### Restore SOPS Secrets
+### Restore Editor and Break-Glass Keys
 
-SOPS secrets require your age key or YubiKey to decrypt:
+The host PQ age key was installed before the first reboot. Now restore the keys for editing and
+break-glass:
 
 ```bash
-# Option A: age key file
+# Editor age key (for running `sops` on this machine)
 mkdir -p ~/.config/sops/age
-# Copy your age key from backup to ~/.config/sops/age/keys.txt
+# Copy your editor age key from backup to ~/.config/sops/age/keys.txt
 
-# Option B: YubiKey
+# Break-glass: YubiKey
 # Just plug it in, sops-nix will use it automatically if configured
 ```
 
 Verify secrets are working:
 
 ```bash
-sudo cat /run/secrets/some-secret  # should show decrypted content
+sudo test -s /run/secrets/sshHost && echo OK  # non-empty means decryption worked
 ```
 
 ### Rebuild to Apply Secrets

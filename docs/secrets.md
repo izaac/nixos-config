@@ -35,13 +35,13 @@ persists to disk. It only lives in `/run/secrets/` (tmpfs) at runtime.
    │   Boot path (NixOS)     │      │   Editor path (any)     │
    │                         │      │                         │
    │   root reads            │      │   user reads            │
-   │   /etc/ssh/             │      │   ~/.config/sops/age/   │
-   │     ssh_host_ed25519_   │      │     keys.txt            │
-   │     key  (host SSH)     │      │   (user age key,        │
+   │   /var/lib/             │      │   ~/.config/sops/age/   │
+   │     sops-nix/key.txt    │      │     keys.txt            │
+   │     (host PQ age)       │      │   (user age key,        │
    │       │                 │      │    derived from         │
    │       ▼                 │      │    ~/.ssh/id_ed25519)   │
-   │   sops-nix derives      │      │       │                 │
-   │   age private key       │      │       ▼                 │
+   │   sops-nix reads        │      │       │                 │
+   │   the PQ identity       │      │       │                 │
    │       │                 │      │   sops CLI uses it      │
    │       ▼                 │      │   to decrypt for edit   │
    │   decrypts secret →     │      │                         │
@@ -55,11 +55,14 @@ persists to disk. It only lives in `/run/secrets/` (tmpfs) at runtime.
 
 `.sops.yaml` defines named recipients via YAML aliases:
 
-| Alias         | What it is                                           | Lives on                                                   | Used for                               |
-| ------------- | ---------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------- |
-| `&user_ninja` | Age key derived from ninja user SSH key              | `~/.config/sops/age/keys.txt`                              | Editing secrets from ninja             |
-| `&user_mac`   | Age key derived from Mac user SSH key                | `~/.config/sops/age/keys.txt` (Linux path) + macOS symlink | Editing secrets from Mac               |
-| `&host_ninja` | Age key derived from ninja `/etc/ssh/ssh_host_*` key | ninja host                                                 | Boot-time decryption via `sshKeyPaths` |
+| Alias            | What it is                                | Lives on                                                   | Used for                           |
+| ---------------- | ----------------------------------------- | ---------------------------------------------------------- | ---------------------------------- |
+| `&user_ninja`    | Age key derived from ninja user SSH key   | `~/.config/sops/age/keys.txt`                              | Editing secrets from ninja         |
+| `&user_mac`      | Age key derived from Mac user SSH key     | `~/.config/sops/age/keys.txt` (Linux path) + macOS symlink | Editing secrets from Mac           |
+| `&host_ninja`    | Classical age key from ninja host SSH key | `/etc/ssh/ssh_host_ed25519_key`                            | Rollback recipient (until Phase 3) |
+| `&host_ninja_pq` | PQ age key (ML-KEM-768 + X25519)          | `/var/lib/sops-nix/key.txt`                                | Boot-time decryption               |
+| `&user_ninja_pq` | PQ age key (ML-KEM-768 + X25519)          | `~/.config/sops/age/keys.txt`                              | Editing secrets from ninja         |
+| `&user_mac_pq`   | PQ age key (ML-KEM-768 + X25519)          | `~/.config/sops/age/keys.txt`                              | Editing secrets from Mac           |
 
 **Property to preserve:** every secrets file MUST list at least one editor recipient (e.g.
 `*user_mac`) so a human can always rekey. Without that you'd need a host to be online to recover,
@@ -95,16 +98,15 @@ exists in:
        ▼
    3.  Reads modules/core/sops.nix
        sops.defaultSopsFile     = secrets/common.yaml
-       sops.age.sshKeyPaths     = [ "/etc/ssh/ssh_host_ed25519_key" ]
-       sops.age.keyFile         = "${home}/.config/sops/age/keys.txt"
+       sops.age.keyFile         = "/var/lib/sops-nix/key.txt"   (host PQ identity)
+       sops.age.sshKeyPaths     = []                            (auto-import off)
        │
        ▼
    4.  For each declared sops.secrets.<name>:
        ├──> Open secrets/common.yaml
        ├──> Read encrypted-data-key header (one entry per recipient)
-       ├──> Try each available private key:
-       │    ├── derived from /etc/ssh/ssh_host_ed25519_key (preferred)
-       │    └── fallback: ~/.config/sops/age/keys.txt
+       ├──> Try the host PQ identity:
+       │    └── /var/lib/sops-nix/key.txt  (age1pq1, ML-KEM-768 + X25519)
        │
        ├──> One match → decrypt data key → decrypt the secret payload
        │
@@ -116,12 +118,16 @@ exists in:
        see the cleartext file appear before they start.
 ```
 
-**Why `sshKeyPaths` matters:** without it, the activation step depends on
-`~/.config/sops/age/keys.txt` existing in the user's home directory. That file isn't guaranteed to
-be present before activation finishes (esp. on a fresh install). With `sshKeyPaths`, sops-nix uses
-`/etc/ssh/ssh_host_ed25519_key` (generated by sshd on first boot and always present on a NixOS host)
-and derives the age private key on the fly. Decryption becomes a function of system state only, with
-no user-space prerequisite.
+**Why the host PQ key matters:** boot decryption uses a dedicated post-quantum age identity at
+`/var/lib/sops-nix/key.txt` (root-only, outside the Nix store, on the neededForBoot root
+filesystem). `age.sshKeyPaths` and `gnupg.sshKeyPaths` are both emptied so sops-nix does not
+auto-import the classical host SSH keys. The key is provisioned out of band, once:
+
+```text
+sudo install -m 600 <host-ninja-pq.key> /var/lib/sops-nix/key.txt
+```
+
+Decryption becomes a function of system state only, with no user-space prerequisite.
 
 If neither key path can decrypt, activation **fails the rebuild** with a clear error. Better to fail
 loud than boot with missing secrets.
@@ -296,7 +302,7 @@ nix shell nixpkgs#ssh-to-age -c ssh-to-age < ~/.ssh/id_ed25519.pub
 ```
 
 ```bash
-# Host SSH key (for boot decryption) — run on the affected host:
+# Host SSH key (for boot decryption); run on the affected host:
 ssh-keygen -t ed25519 -f /etc/ssh/ssh_host_ed25519_key -N ""
 # Get new public recipient:
 cat /etc/ssh/ssh_host_ed25519_key.pub | nix shell nixpkgs#ssh-to-age -c ssh-to-age
@@ -401,7 +407,7 @@ If the host SSH key is compromised and **no machine can decrypt** `secrets/commo
 - Verify decryption works from a machine with the new key
 
 > This is why every secrets file MUST keep at least one editor recipient (`*user_mac` or
-> `*user_ninja`) — it provides a human recovery path.
+> `*user_ninja`), it provides a human recovery path.
 
 ---
 

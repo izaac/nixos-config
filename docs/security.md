@@ -19,8 +19,8 @@ Secrets are encrypted in-repo (`secrets/common.yaml`) and decrypted at activatio
 `sops-nix`.
 
 - Module: `modules/core/sops.nix`
-- Key location is derived from the configured user home:
-  - `age.keyFile = "${config.users.users.${userConfig.username}.home}/.config/sops/age/keys.txt"`
+- Boot decryption uses a dedicated post-quantum age identity at `/var/lib/sops-nix/key.txt`
+  (root-only, outside the Nix store), with `age.sshKeyPaths = []`
 - Current managed secrets:
   - `sshHost`
 

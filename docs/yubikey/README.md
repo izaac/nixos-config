@@ -31,7 +31,7 @@ The architecture satisfies four operational goals:
    require physical presence (capacitive touch) and the card User PIN. Subkey private material
    cannot be exported from the YubiKey.
 2. **Unattended NixOS boot**: Host activation on `ninja` decrypts `secrets/common.yaml` via the host
-   SSH key (`/etc/ssh/ssh_host_ed25519_key` derived to `age`). The YubiKey is never required at
+   PQ age key (`/var/lib/sops-nix/key.txt`, ML-KEM-768 + X25519). The YubiKey is never required at
    boot.
 3. **Break-glass secret recovery**: Every SOPS secret file is encrypted to the YubiKey encryption
    subkey in addition to the host and user `age` keys. If all workstations are lost, the YubiKey
@@ -133,7 +133,7 @@ The architecture satisfies four operational goals:
    the card-resident signing subkey `54321CB1563EE61E`.
 4. **SOPS Break-Glass ([sops-break-glass.md](sops-break-glass.md))**: `.sops.yaml` places
    `*user_ninja`, `*user_mac`, `*host_ninja`, and `*yubikey` inside a single `key_groups` entry
-   (boolean OR). Boot uses `/etc/ssh/ssh_host_ed25519_key` silently; emergency recovery uses subkey
+   (boolean OR). Boot uses `/var/lib/sops-nix/key.txt` silently; emergency recovery uses subkey
    `D1034A1D44262BC0` on the YubiKey.
 5. **Backups & Primary Key Strip ([backup-recovery.md](backup-recovery.md))**: The primary secret
    key is exported to `~/gpg-master.asc` (passphrase-protected, `0600`) and printed on paper via

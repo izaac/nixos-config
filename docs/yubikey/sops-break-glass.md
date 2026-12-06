@@ -19,20 +19,18 @@
 ## Why the YubiKey Is a SOPS Recipient
 
 NixOS hosts using `sops-nix` must be able to reboot unattended without a human standing by to type a
-PIN or touch a YubiKey. At the same time, relying solely on machine-local `age` keys
-(`~/.config/sops/age/keys.txt` and `/etc/ssh/ssh_host_ed25519_key`) creates a catastrophic single
-point of failure: if the workstations (`ninja` and `Mac`) are destroyed, stolen, or suffer
-simultaneous drive failures, the encrypted secrets in `secrets/common.yaml` become permanently
-unrecoverable.
+PIN or touch a YubiKey. At the same time, relying solely on the machine-local host age key
+(`/var/lib/sops-nix/key.txt`) creates a catastrophic single point of failure: if the workstations
+(`ninja` and `Mac`) are destroyed, stolen, or suffer simultaneous drive failures, the encrypted
+secrets in `secrets/common.yaml` become permanently unrecoverable.
 
 Adding the YubiKey OpenPGP key (`12D77955660CBE15071B7DB73183124333AB684C`, encrypting to Slot 2
 subkey `D1034A1D44262BC0`) as an additional SOPS recipient gives the best of both worlds:
 
 1. **Boot stays silent and unattended**: `modules/core/sops.nix` sets
-   `sops.age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ]` plus
-   `sops.age.keyFile = "${home}/.config/sops/age/keys.txt"`. At boot or `just build`, `sops-nix`
-   unwraps the data key with the host `age` key immediately. The YubiKey does not need to be plugged
-   in.
+   `sops.age.keyFile = "/var/lib/sops-nix/key.txt"` (a post-quantum host age identity) and empties
+   `sops.age.sshKeyPaths` and `sops.gnupg.sshKeyPaths`. At boot or `just build`, `sops-nix` unwraps
+   the data key with the host PQ key immediately. The YubiKey does not need to be plugged in.
 2. **Physical break-glass recovery**: Every secret file's data encryption key (DEK) is also wrapped
    to the YubiKey's RSA-4096 encryption subkey (`D1034A1D44262BC0`). On any clean machine with
    `git`, `sops`, `gpg`, and the physical YubiKey, you can decrypt and rekey every secret in the
@@ -48,8 +46,7 @@ simultaneously).
 
 - **One `-` item under `key_groups` containing both `age:` and `pgp:` lists = Boolean OR.** SOPS
   encrypts the file's data key independently for every listed `age` and `pgp` recipient. Any single
-  recipient (`*host_ninja` at boot, `*user_ninja` or `*user_mac` during daily edits, or `*yubikey`
-  during break-glass recovery) can unwrap the data key alone.
+  recipient (`*host_ninja_pq` at boot, during break-glass recovery) can unwrap the data key alone.
 - **Two separate `-` items under `key_groups` = Shamir Secret Sharing AND (Threshold = 2).** If you
   accidentally write `- age: ...` followed by `- pgp: ...` as a second list element, SOPS splits the
   data key into Shamir shares requiring **both** an `age` key **and** the YubiKey physical touch on
@@ -63,8 +60,8 @@ keys:
   # machine's user SSH key via `ssh-to-age < ~/.ssh/id_ed25519.pub`.
   - &user_ninja age16ac3y79srzrcjapnqr08ddfqtjxuncz94qs3k7j62r8lyfr88yzsl2u6el
   - &user_mac age1c2tvqnc3gu3vhgvyfa8yqhl5jts2mpmzf442cqmpqesacdpr69sq9dzdqd
-  # Host keys - for boot-time decryption via sops-nix `sshKeyPaths`. Derived
-  # from /etc/ssh/ssh_host_ed25519_key.pub.
+  # Classical host key, a rollback recipient until the Phase 3 cutover.
+  # Boot-time decryption now uses the PQ key (not shown in this excerpt).
   - &host_ninja age1cjc00x0g5mhejndsh3ljz09ukkl38kutd692aatd3qw0jrmxx3sq4tk5av
   # YubiKey GPG master key (OpenPGP applet, breakout/panic card).
   # Break-glass recipient: any one of the age recipients OR this key can
