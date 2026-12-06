@@ -57,6 +57,7 @@ in {
         docker-compose
         nodejs
         python3
+        uv # Python toolchain manager; drives the basic-memory MCP via uvx
 
         # --- LSPs & LINTERS ---
         bash-language-server

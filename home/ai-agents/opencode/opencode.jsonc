@@ -330,6 +330,23 @@
         "url": "https://api.daily.dev/mcp",
         "disabled": true,
       },
+      // Basic Memory: local-first knowledge graph in plain markdown at
+      // ~/.basic-memory. Enabled globally so memory is available in every
+      // session. Version pinned so upgrades are explicit. First run pulls
+      // onnxruntime and friends, so the startup timeout is generous.
+      // NO_PROMOS stops Umami analytics events. Runs via uvx, so uv must be
+      // on PATH on the host.
+      "basic-memory": {
+        "type": "local",
+        "command": ["uvx", "basic-memory@1.0.0", "mcp"],
+        "environment": {
+          "BASIC_MEMORY_NO_PROMOS": "1",
+        },
+        "timeout": {
+          "startup": 120000,
+        },
+        "disabled": false,
+      },
     },
   },
 }
