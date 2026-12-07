@@ -64,7 +64,11 @@
         # DHCP enabled via Pi-hole reservation (192.168.0.10)
         DHCP = "ipv4";
         dns = ["192.168.0.96"];
-        domains = ["~."]; # Route ALL DNS traffic through this interface (Pi-hole)
+        # "~." routes ALL DNS through this interface (Pi-hole). "lan" is a
+        # search domain: systemd-resolved refuses to forward bare single-label
+        # names (ssh plex) to unicast DNS, but with a search domain it retries
+        # as plex.lan, which Pi-hole answers.
+        domains = ["~." "lan"];
 
         # Ignore DNS from the router to prevent bypassing Pi-hole
         dhcpV4Config.UseDNS = false;
