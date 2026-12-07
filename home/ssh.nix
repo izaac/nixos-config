@@ -1,4 +1,5 @@
 {
+  osConfig,
   userConfig,
   pkgs,
   ...
@@ -43,19 +44,23 @@
       "ninja ninja.* plex plex.* snail snail.* 192.168.0.* 100.*" = {
         PubkeyAcceptedAlgorithms = "ssh-mldsa44-ed25519";
       };
-      # GitHub over the FIDO2 security key on Linux. The private half lives on
-      # the YubiKey, so a push costs one touch (PIN not required, verify-required
-      # is deliberately not set). github.com does not accept ML-DSA keys, so
-      # this is the only identity offered there. Both the alias and the literal
-      # hostname are matched so `ssh github` and `git@github.com:` behave alike.
-      # The Mac has no sk key, so it keeps its plain ed25519 identity here.
+      # GitHub over the FIDO2 security key on workstations. The private half
+      # lives on the YubiKey, so a push costs one touch (PIN not required,
+      # verify-required is deliberately not set). github.com does not accept
+      # ML-DSA keys, so this is the only identity offered there. Both the alias
+      # and the literal hostname are matched so `ssh github` and
+      # `git@github.com:` behave alike. Headless servers (plex) have no sk key
+      # and nobody present to touch one, so they fall back to the software
+      # ed25519 key, same as the Mac.
       "github github.com ssh.github.com github.com." = {
         HostName = "github.com";
         User = "git";
         IdentityFile =
-          if pkgs.stdenv.hostPlatform.isDarwin
-          then ["~/.ssh/id_ed25519"]
-          else ["~/.ssh/id_ed25519_sk"];
+          if
+            (osConfig.mySystem.desktop.enable or false)
+            && !pkgs.stdenv.hostPlatform.isDarwin
+          then ["~/.ssh/id_ed25519_sk"]
+          else ["~/.ssh/id_ed25519"];
       };
       # Travel alias: `ssh ninja` / `mosh ninja` / git over SSH.
       # No HostName: Mac resolves via Tailscale MagicDNS on the road and via
