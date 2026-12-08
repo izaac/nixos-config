@@ -239,6 +239,19 @@ in {
             {open-fullscreen = true;}
           ];
         }
+        # GTA V (Legacy and Enhanced, Wine): both report app-id "steam_proton"
+        # and a "Grand Theft Auto V*" title. Tiled/floating dialogs otherwise.
+        {
+          window-rule._children = [
+            {
+              match._props = {
+                app-id = "^steam_proton$";
+                title = "^Grand Theft Auto V.*";
+              };
+            }
+            {open-fullscreen = true;}
+          ];
+        }
         # SPICE Viewer (virt-viewer, spicy) and Remmina session: open wider than default
         {
           window-rule._children = [
