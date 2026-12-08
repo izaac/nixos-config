@@ -56,6 +56,13 @@
       enableZshIntegration = true;
       enableBashIntegration = false;
       shellWrapperName = "y";
+      keymap.mgr.prepend_keymap = [
+        {
+          on = ["<A-a>"];
+          run = "select_all --state=true";
+          desc = "Select all (Alt+A, avoids tmux Ctrl+A prefix)";
+        }
+      ];
     };
 
     eza = {
