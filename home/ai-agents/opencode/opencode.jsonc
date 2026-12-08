@@ -324,6 +324,7 @@
       "nixos": {
         "type": "local",
         "command": ["nix", "run", "github:utensils/mcp-nixos", "--"],
+        "protocol": "2026-07-28",
         "disabled": true,
       },
       // daily.dev MCP: disabled globally like nixos MCP, enable per project.
@@ -342,6 +343,7 @@
       "basic-memory": {
         "type": "local",
         "command": ["uvx", "basic-memory@1.0.0", "mcp"],
+        "protocol": "2026-07-28",
         "environment": {
           "BASIC_MEMORY_NO_PROMOS": "1",
         },
