@@ -11,11 +11,10 @@ prompt.
 - `explore`, `general`: `deepseek-v4.1-flash`. Search, bulk edits, runs.
 - `lite-assistant`, `reader`: `hy4-flash` (near-zero). Q&A, formatting / bulk distillation. Never
   review.
-- `evidence-vision`: `claude-haiku-5-5`. Images and PDFs to claim cards.
-- `reviewer`: `kimi-k3.1-pro`. First-pass artifact and dispute checks, text only, max 5 tool calls.
-- `arbiter`: `minimax-m3`. Disputes and the single foul-check. Never diagnoses or fixes.
-- `architect`: `gemini-4-argon`, then `kimi-k3.1-pro`, then `deepseek-v4-pro`. Stuck root-cause
-  work.
+- `evidence-vision`: `gpt-5.6-luna`. Images and PDFs to claim cards.
+- `reviewer`: `minimax-m3`. First-pass artifact and dispute checks, text only, max 5 tool calls.
+- `arbiter`: `kimi-k3.1-pro`. Disputes and the single foul-check. Never diagnoses or fixes.
+- `architect`: `minimax-m4`, then `gpt-5.6-luna`. Stuck root-cause work.
 - Name the model in every task description: `agent` / Model Name.
 
 ## Delegation, review, escalation, search

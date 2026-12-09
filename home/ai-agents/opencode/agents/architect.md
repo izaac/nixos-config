@@ -5,10 +5,10 @@ description:
   errors or two consecutive searches with 0 results). Re-frames the problem, investigates obscure
   root causes, and returns high-depth architectural solution cards.
 mode: subagent
-# Gemini 4 Argon via OpenCode Go: family-independent from the DeepSeek/Qwen workers, the Kimi
-# reviewer, and the MiniMax arbiter, with long context for big diffs. Escalation-only, so cost stays
-# bounded. Fallback ladder: Kimi K3.1 Pro, then DeepSeek V4 Pro.
-model: opencode-go/gemini-4-argon
+# MiniMax-M4 via OpenCode Go: flagship reasoning model, 1M context, flat pricing
+# with no long-context surcharge, which suits this rare but context-heavy seat.
+# Escalation-only, so cost stays bounded. Fallback ladder: GPT-5.6 Luna.
+model: opencode-go/minimax-m4
 permissions:
   - action: edit
     resource: '*'
