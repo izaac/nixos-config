@@ -45,6 +45,7 @@ in {
 
     # General Software
     snapshot # GTK Camera App (Rust)
+    inputs.luciole.packages.${system}.default # Native Wayland file manager
     wl-mirror # Mirror a screen region into a window (pair with slurp)
     inputs.nix-packages.packages.${system}.sparrow
     inputs.nix-packages.packages.${system}.davish # Server management over SSH
