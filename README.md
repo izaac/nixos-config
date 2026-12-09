@@ -13,7 +13,7 @@ repo consumed as a flake input.
 - **Shell of the desktop:** [ashell](https://github.com/MalpenZibo/ashell) on every Linux host (bar,
   control center, notifications, OSD; Rust + iced), with fuzzel, swaylock, swayidle,
   [stash](https://github.com/NotAShelf/stash) filling the gaps.
-- **File manager:** Nemo (+ file-roller, ffmpegthumbnailer)
+- **File manager:** Luciole (+ file-roller, ffmpegthumbnailer)
 - **Theme:** App colors are Catppuccin Mocha Blue, system-wide via
   [Stylix](https://github.com/danth/stylix); the desktop shell palette is generated from the current
   wallpaper by [matugen](https://github.com/InioX/matugen)
