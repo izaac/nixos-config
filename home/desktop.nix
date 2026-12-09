@@ -23,6 +23,7 @@ in {
     ./zathura.nix
     ./transmission-vpn.nix
     ./herdr.nix
+    ./luciole.nix
   ];
 
   # --- FONTS ---
@@ -52,8 +53,6 @@ in {
     ffmpeg-full
 
     # File manager + archives + preview thumbnailers
-    nemo-with-extensions # Nemo + bundled extensions (image preview, etc.)
-    nemo-fileroller # Archive context-menu integration
     file-roller # Archive manager
     ffmpegthumbnailer # Video thumbnails for Nemo
     webp-pixbuf-loader # WebP image thumbnails
@@ -155,8 +154,8 @@ in {
         "image/bmp" = ["org.gnome.Loupe.desktop"];
         "image/tiff" = ["org.gnome.Loupe.desktop"];
 
-        # Directories (Nemo)
-        "inode/directory" = ["nemo.desktop"];
+        # Directories (Luciole)
+        "inode/directory" = ["dev.noctalia.luciole.desktop"];
       };
     };
   };
@@ -165,7 +164,7 @@ in {
     enable = true;
     settings = {
       program_options = {
-        file_manager = "nemo";
+        file_manager = "luciole";
       };
     };
   };

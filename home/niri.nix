@@ -344,7 +344,7 @@ in {
           "nvim"
           "notes.md"
         ];
-        "Mod+E".spawn = ["nemo"];
+        "Mod+E".spawn = ["luciole"];
         "Mod+B".spawn = ["firefox"];
         "Mod+Shift+S".spawn = [(lib.getExe audioSinkMenu)];
 
