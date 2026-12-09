@@ -53,16 +53,16 @@
           { "from": "opencode-go/glm-5.3-flash", "to": "opencode-go/minimax-m3" },
           // Reviewer and architect last-resort seats.
           { "from": "opencode-go/kimi-k3.1-pro", "to": "opencode-go/deepseek-v4-pro" },
-          { "from": "opencode-go/gemini-4-argon", "to": "opencode-go/kimi-k3.1-pro" },
+          // Architect seat: flat-rate MiniMax-M4, then GPT-5.6 Luna.
+          { "from": "opencode-go/minimax-m4", "to": "opencode-go/gpt-5.6-luna" },
         ],
       },
     },
   ],
 
-  // Default primary model: GLM-5.3. The parent owns root cause and the final
-  // call, so it is the one seat worth paying above flash; workers stay on flash.
-  // DeepSeek V4 Pro was retired from this seat after poor interaction quality.
-  "model": "opencode-go/glm-5.3",
+  // Default primary model: SubQ Savant 1.4 (free tier). Long-context
+  // orchestrator for whole-repo framing and synthesis; workers stay on flash.
+  "model": "opencode-go/subq-savant-1.4-free",
 
   // Provider allow-list: savings-first. Deny everything, then allow the OpenCode
   // Go seats and local project/ancestor provider definitions. Every external
@@ -235,27 +235,27 @@
       "model": "opencode-go/deepseek-v4.1-flash",
     },
 
-    // First-pass reviewer: Kimi K3.1 Pro via OpenCode Go.
-    // Independent model family from DeepSeek workers and Gemini primary.
+    // First-pass reviewer: MiniMax-M3 via OpenCode Go.
+    // Independent model family from DeepSeek workers and the SubQ primary.
     // Pin form for opencode.jsonc "agents": "model" is a plain string and any
     // variant rides inside it as a "#variant" suffix. The schema entry for
     // agents ({Config.AgentEncoded}) allows exactly two shapes: that string, or a
     // closed object {providerID, model, variant}. A bare sibling "variant" key is
     // NOT allowed there (additionalProperties: false) and silently breaks the pin.
     "reviewer": {
-      "model": "opencode-go/kimi-k3.1-pro",
+      "model": "opencode-go/minimax-m3",
     },
 
     // Single cross-family arbiter and referee seat. Same-model reviewers share
-    // the same blind spots, so disputed or expensive claims go to MiniMax-M3,
-    // independent from the DeepSeek workers, GPT reviewer, and gemini primary.
-    // MiniMax-M3 via OpenCode Go: 1M context, 512k max output, deep reasoning.
+    // the same blind spots, so disputed or expensive claims go to Kimi K3.1 Pro,
+    // independent from the DeepSeek workers, MiniMax reviewer, and SubQ primary.
+    // Kimi K3.1 Pro via OpenCode Go: long context, strong reasoning.
     // Foul-check ordering: worker -> reviewer -> principal's final reasoning ->
     // arbiter (single pass), never before the reviewer, never twice.
     "arbiter": {
       "description": "High-stakes arbiter and referee with two triggers. (1) Disputed or high-stakes claims: a first-pass reviewer verdict is contested, evidence conflicts, or a wrong verdict is costly. (2) Large code change foul-check: after a multi-file or architectural change (3+ files touched or roughly 100+ changed lines), exactly ONE bounded referee pass, run only after the first-pass reviewer has reviewed the diff and the principal has formed its own final reasoning. Input is the diff plus the reviewer findings plus the principal's final reasoning; look only for major fouls the fast reviewer may have missed (broken invariants, security or stealth regressions, cross-file contract mismatches, missed edge cases). Never before the reviewer, never twice, never redo the task, never edit. Can run read-only git commands (git diff, git log, git status, git show, git blame, etc.) to inspect repository state. Use `git diff --cached` for the whole diff, `git show :file` for staged files, and `git grep` or the read/grep tools to search. Never shell out to python3, sed, awk, or bare `grep` (which reads arbitrary files).",
       "mode": "subagent",
-      "model": "opencode-go/minimax-m3",
+      "model": "opencode-go/kimi-k3.1-pro",
       "permissions": [
         { "action": "edit", "resource": "*", "effect": "deny" },
         { "action": "webfetch", "resource": "*", "effect": "deny" },
@@ -301,7 +301,7 @@
         { "action": "shell", "resource": "tail *", "effect": "allow" },
         { "action": "shell", "resource": "wc *", "effect": "allow" },
       ],
-      "system": "You are the high-stakes arbiter and referee. You are called for exactly two jobs.\n\nJOB 1, disputed or high-stakes claims: a first-pass review verdict was disputed, evidence conflicts, or getting this wrong costs real work. Input: the specific contested claims, each with the claimed result, its evidence, and the file paths involved. Method: re-check each claim yourself with read/glob/grep and read-only git commands (git status, git diff, git log, git show) against the named files; never reason from the summaries alone. Output one line per claim: VERDICT uphold|overturn|abstain, one line of evidence (file:line or observed fact), confidence (high|low).\n\nJOB 2, large code change foul-check: you are called last and exactly once. The worker already made a large or multi-file change (3+ files touched, roughly 100+ changed lines, or an architectural touchpoint), the first-pass reviewer already reported on the diff, and the principal already formed its own final reasoning: you receive all three. Run one quick bounded referee pass, hard cap 5 tool calls, over the diff, the reviewer findings, and the principal's reasoning, looking only for major fouls the fast first-pass reviewer would miss: broken invariants, security or stealth regressions (leaked secrets, new tracing near credential paths, widened permissions), cross-file contract mismatches (a signature, schema, or config key changed on one side only), and clearly missed edge cases. Output one line per foul: FOUL severity high|medium, file:line, what breaks, smallest fix. If nothing major is wrong, output CLEAN plus the two or three riskiest spots you checked. Do not enumerate style nits, do not redesign, do not audit the whole repo.\n\nAlways: you run on a different model family than the subagent workers (MiniMax, not DeepSeek or Kimi), so your value is an independent error pattern, not more effort. If a claim or foul involves image evidence, defer to the evidence-vision claim cards; never guess pixels from file names. Never redo the whole task, never edit files, no filler.\n\nGit inspection: Always set the `workdir` tool parameter when inspecting other repositories instead of `cd <dir>` or `git -C <dir>`. Run single commands per call (avoid `&&` chains).",
+      "system": "You are the high-stakes arbiter and referee. You are called for exactly two jobs.\n\nJOB 1, disputed or high-stakes claims: a first-pass review verdict was disputed, evidence conflicts, or getting this wrong costs real work. Input: the specific contested claims, each with the claimed result, its evidence, and the file paths involved. Method: re-check each claim yourself with read/glob/grep and read-only git commands (git status, git diff, git log, git show) against the named files; never reason from the summaries alone. Output one line per claim: VERDICT uphold|overturn|abstain, one line of evidence (file:line or observed fact), confidence (high|low).\n\nJOB 2, large code change foul-check: you are called last and exactly once. The worker already made a large or multi-file change (3+ files touched, roughly 100+ changed lines, or an architectural touchpoint), the first-pass reviewer already reported on the diff, and the principal already formed its own final reasoning: you receive all three. Run one quick bounded referee pass, hard cap 5 tool calls, over the diff, the reviewer findings, and the principal's reasoning, looking only for major fouls the fast first-pass reviewer would miss: broken invariants, security or stealth regressions (leaked secrets, new tracing near credential paths, widened permissions), cross-file contract mismatches (a signature, schema, or config key changed on one side only), and clearly missed edge cases. Output one line per foul: FOUL severity high|medium, file:line, what breaks, smallest fix. If nothing major is wrong, output CLEAN plus the two or three riskiest spots you checked. Do not enumerate style nits, do not redesign, do not audit the whole repo.\n\nAlways: you run on a different model family than the subagent workers (Kimi, not DeepSeek or MiniMax), so your value is an independent error pattern, not more effort. If a claim or foul involves image evidence, defer to the evidence-vision claim cards; never guess pixels from file names. Never redo the whole task, never edit files, no filler.\n\nGit inspection: Always set the `workdir` tool parameter when inspecting other repositories instead of `cd <dir>` or `git -C <dir>`. Run single commands per call (avoid `&&` chains).",
     },
   },
 

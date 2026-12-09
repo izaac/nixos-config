@@ -22,6 +22,7 @@ in {
     ./firefox.nix
     ./zathura.nix
     ./transmission-vpn.nix
+    ./herdr.nix
     ./luciole.nix
   ];
 
