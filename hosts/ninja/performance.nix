@@ -63,7 +63,10 @@
       "net.ipv4.tcp_tw_reuse" = 1;
       "net.core.netdev_max_backlog" = 5000;
       "net.core.netdev_budget" = 300;
-      "net.core.netdev_budget_usecs" = 4000;
+      # The kernel rejects values below 2 * USEC_PER_SEC / HZ
+      # (net/core/sysctl_net_core.c). With HZ=250 that minimum is 8000;
+      # 4000 only works on HZ=1000 builds, so keep the portable minimum.
+      "net.core.netdev_budget_usecs" = 8000;
       "net.ipv4.tcp_max_syn_backlog" = 8192;
     };
   };

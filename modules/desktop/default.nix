@@ -35,6 +35,10 @@ in {
     # --- Display Manager: tuigreet on greetd ---
     services.greetd = {
       enable = true;
+      # tuigreet is a TUI: let the module own tty1 and deallocate it so
+      # systemd/kernel boot messages ("waiting for the network...") do not
+      # print over the greeter.
+      useTextGreeter = true;
       settings = {
         default_session = {
           command = builtins.concatStringsSep " " [
