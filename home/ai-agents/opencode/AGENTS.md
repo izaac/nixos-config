@@ -8,7 +8,7 @@ prompt.
 
 ## Seats and cost
 
-- `explore`, `general`: `deepseek-v4.1-flash`. Search, bulk edits, runs.
+- `explore`, `general`: `muse-ember-1.1-free`. Search, bulk edits, runs.
 - `lite-assistant`, `reader`: `hy4-flash` (near-zero). Q&A, formatting / bulk distillation. Never
   review.
 - `evidence-vision`: `gpt-5.6-luna`. Images and PDFs to claim cards.
@@ -24,9 +24,10 @@ in `agents.build.system` and `agents.plan.system` in `opencode.jsonc`; `plan.sys
 reduced read-only set. Subagents do not see `build.system`, so the rules below bind every subagent
 and worker:
 
-- Return cards, max 30 lines total, never essays.
-- Same error twice, or two empty searches: stop, return a `STUCK CARD` (Target, Attempt, Error,
-  Blocker, Files).
+- Return cards, max 30 lines total, never essays; if an answer cannot be established, return none
+  and say what is missing.
+- Same error twice, or two empty searches each checked against a known positive (a query that misses
+  it is broken, fix it): stop, return a `STUCK CARD` (Target, Attempt, Error, Blocker, Files).
 - `FINDING CARD` (max 25 lines) per audit probe.
 - Text-only seats never guess image content: emit a `VISUAL REQUEST` with paths and exact questions.
 - Search fallback: `websearch`, DuckDuckGo HTML via fetch, Brave API if a key exists, Startpage;
