@@ -90,7 +90,7 @@ in {
       kubectl
       k9s # kdash removed from nixpkgs 26.11 (unstable upstream tags)
       k3d
-      (oxker.overrideAttrs (_old: {doCheck = false;})) # skip broken macOS snapshot tests
+      (oxker.overrideAttrs (_old: {doCheck = !pkgs.stdenv.isDarwin;})) # macOS snapshot tests are broken
       skopeo
 
       # --- NIX DEV TOOLS ---
