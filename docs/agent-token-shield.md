@@ -53,7 +53,7 @@
 | Task Type                                             | Seat                  | Why                       |
 | ----------------------------------------------------- | --------------------- | ------------------------- |
 | File reads, syntax questions, bulk distillation       | `hy4-flash`           | Near-zero cost            |
-| Routine search, bulk edits, test runs                 | `deepseek-v4.1-flash` | Fast, cheap general work  |
+| Routine search, bulk edits, test runs                 | `muse-ember-1.1-free` | Free general work         |
 | First-pass review of an authored artifact             | `kimi-k3.1-pro`       | Focused artifact checks   |
 | Disputes and the single foul-check                    | `minimax-m3`          | Arbitration only          |
 | Complex architecture, multi-file refactors, debugging | `gemini-4-argon`      | Reasoning power           |
