@@ -55,8 +55,9 @@
     };
     luciole = {
       # Native Wayland file manager, not in nixpkgs yet.
-      url = "github:noctalia-dev/luciole";
-      inputs.nixpkgs.follows = "nixpkgs";
+      # Do NOT set inputs.nixpkgs.follows here: the upstream Cachix cache is
+      # keyed to luciole's own pinned nixpkgs, any input override misses it.
+      url = "github:noctalia-dev/luciole/cachix";
     };
   };
 

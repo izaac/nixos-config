@@ -48,10 +48,12 @@ in {
         substituters = [
           "https://cache.nixos.org"
           "https://izaac-nix.cachix.org"
+          "https://noctalia.cachix.org"
         ];
         trusted-public-keys = [
           "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
           "izaac-nix.cachix.org-1:ff3lZcS/eWO6i3+BXAds6MbSnEzDe2HMWvTY2bcoXDk="
+          "noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4="
         ];
         # Harden against slow or dead third-party caches
         connect-timeout = 5;
