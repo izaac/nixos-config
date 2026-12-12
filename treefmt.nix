@@ -28,6 +28,9 @@ _: {
     shfmt = {
       options = ["-ci" "-bn"];
       includes = ["*.sh" "*.bash" "*.envrc" "*.envrc.*" ".githooks/pre-commit"];
+      # agentbox script bodies are replaceVars templates: shell cannot
+      # parse the @placeholder@ tokens until Nix substitutes them.
+      excludes = ["modules/agents/scripts/*.sh"];
     };
     prettier = {
       includes = [

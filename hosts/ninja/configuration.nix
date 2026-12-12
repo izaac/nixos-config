@@ -22,6 +22,9 @@ in {
     ./audio.nix
     ./chromium.nix
     ./ssh.nix
+    ../../modules/agents/agentbox.nix
+    ../../modules/agents/agentbox-aws.nix
+    ../../modules/agents/agentbox-bedrock.nix
     # nixos-hardware: AMD pstate, Intel Arc GPU (xe + VA-API/VPL stack), SSD trim
     inputs.nixos-hardware.nixosModules.common-cpu-amd-pstate
     inputs.nixos-hardware.nixosModules.common-gpu-intel

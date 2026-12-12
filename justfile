@@ -119,6 +119,20 @@ road-status:
 road-test:
         @bash scripts/tests/road-mode-test.sh
 
+# Offline round-trip test for agentbox-apply/agentbox-diff; builds both
+# scripts from this flake first, then runs the guest/host exchange
+# against a temp tree (no VM, no switch)
+agentbox-test:
+        #!/usr/bin/env bash
+        set -euo pipefail
+        apply_drv="$(nix eval --raw .#nixosConfigurations.ninja.config.environment.systemPackages --apply 'ps: (builtins.head (builtins.filter (p: (p.name or "") == "agentbox-apply") ps)).drvPath')"
+        diff_drv="$(nix eval --raw .#nixosConfigurations.ninja.config.microvm.vms.agentbox.config.config.environment.systemPackages --apply 'ps: (builtins.head (builtins.filter (p: (p.name or "") == "agentbox-diff") ps)).drvPath')"
+        safe_drv="$(nix eval --raw .#nixosConfigurations.ninja.config.environment.systemPackages --apply 'ps: (builtins.head (builtins.filter (p: (p.name or "") == "opencode-safe") ps)).drvPath')"
+        apply_out="$(nix-store --realise "$apply_drv" 2>/dev/null)"
+        diff_out="$(nix-store --realise "$diff_drv" 2>/dev/null)"
+        safe_out="$(nix-store --realise "$safe_drv" 2>/dev/null)"
+        AGENTBOX_APPLY="$apply_out/bin/agentbox-apply" AGENTBOX_DIFF="$diff_out/bin/agentbox-diff" AGENTBOX_OR_HOST="$safe_out/bin/opencode-safe" bash modules/agents/tests/agentbox-roundtrip.sh
+
 # Verify NOPASSWD sudo set: inert tools + locked wrappers only, no dangerous commands
 validate-sudo:
         @bash scripts/validate-sudo.sh

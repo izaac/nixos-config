@@ -16,7 +16,10 @@ in {
     users.users.${userConfig.username} = {
       isNormalUser = true;
       description = userConfig.name;
-      extraGroups = ["wheel" "input" "video" "render" "dialout" "audio" "networkmanager" "gamemode" "uinput" "podman"];
+      # kvm: connect to the microvm notify socket
+      # (/var/lib/microvms/agentbox/notify.vsock, owned microvm:kvm 0660);
+      # /dev/kvm itself is 0666.
+      extraGroups = ["wheel" "input" "video" "render" "dialout" "audio" "networkmanager" "gamemode" "uinput" "podman" "kvm"];
       shell = pkgs.zsh;
       linger = true;
     };

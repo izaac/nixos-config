@@ -1,4 +1,13 @@
-{lib, ...}: {
+{
+  config,
+  lib,
+  siteConfig,
+  userConfig,
+  ...
+}: let
+  opencodePort = toString siteConfig.agentboxOpencodePort;
+  hostUid = toString config.users.users.${userConfig.username}.uid;
+in {
   networking = {
     hostName = "ninja";
     useDHCP = false;
@@ -30,14 +39,88 @@
       # INPUT chain. This breaks container-name resolution (e.g. k3d's serverlb
       # nginx resolving `k3d-<cluster>-server-0`). The `podman*` wildcard covers
       # all current and future netavark bridges.
+      # agentbox guest gets no host services: drop everything arriving
+      # on br-agentbox in input, except ssh from the guest address to
+      # the host address for the forced-command AWS broker
+      # (modules/agents/agentbox-aws.nix) and tcp 8765 to the host
+      # address for the Bedrock SigV4 signing proxy on 10.99.0.1 only
+      # (modules/agents/agentbox-bedrock.nix). The same accepts are
+      # repeated in the agentbox-fw input-guard below. Guest forward
+      # traffic is handled below.
       extraInputRules = ''
         # CVE-2026-98432: drop IPv4 TCP packets with IP options (hdrlength > 5 words = > 20 bytes)
         ip protocol tcp ip hdrlength > 5 drop
 
         iifname "podman*" udp dport 53 accept
         iifname "podman*" tcp dport 53 accept
+
+        iifname "br-agentbox" ip saddr ${siteConfig.agentboxGuestAddress} ip daddr ${siteConfig.agentboxHostAddress} tcp dport 22 accept comment "agentbox-aws broker"
+        iifname "br-agentbox" ip saddr ${siteConfig.agentboxGuestAddress} ip daddr ${siteConfig.agentboxHostAddress} tcp dport 8765 accept comment "agentbox-bedrock proxy"
+        iifname "br-agentbox" drop
+      '';
+
+      # No extraForwardRules here: the nftables firewall only emits its
+      # forward chain when firewall.filterForward is true (default
+      # false), and turning that on host-wide would subject podman and
+      # k3d forwarded traffic to its policy drop. The agentbox-fw table
+      # below enforces the guest forward policy instead, scoped to the
+      # guest segment only. For the same reason the forward accept that
+      # networking.nat would inject sits behind filterForward too and
+      # stays inert; only its masquerade table is emitted.
+    };
+
+    # Guest segment reaches WAN only, masqueraded out of eno1.
+    nat = {
+      enable = true;
+      externalInterface = "eno1";
+      internalInterfaces = ["br-agentbox"];
+    };
+
+    # agentbox-fw: drop-only guard chains at a priority ahead of the
+    # nixos-fw chains, so guest restrictions win over every accept the
+    # firewall or NAT modules emit later. Policy accept lets anything
+    # not matched here fall through untouched, so podman, k3d and other
+    # forwarded traffic on this host is unaffected.
+    nftables.tables."agentbox-fw" = {
+      family = "inet";
+      content = ''
+        chain input-guard {
+          type filter hook input priority filter - 10; policy accept;
+          iifname "br-agentbox" ip saddr ${siteConfig.agentboxGuestAddress} ip daddr ${siteConfig.agentboxHostAddress} tcp dport 22 accept comment "agentbox-aws broker"
+          iifname "br-agentbox" ip saddr ${siteConfig.agentboxGuestAddress} ip daddr ${siteConfig.agentboxHostAddress} tcp dport 8765 accept comment "agentbox-bedrock proxy"
+          iifname "br-agentbox" drop comment "agentbox: no host services"
+        }
+
+        chain forward-guard {
+          type filter hook forward priority filter - 10; policy accept;
+          iifname "br-agentbox" ip saddr != ${siteConfig.agentboxGuestAddress} drop comment "agentbox: spoofed source"
+          iifname "br-agentbox" meta nfproto ipv6 drop comment "agentbox: IPv4 only"
+          iifname "br-agentbox" ip daddr { ${siteConfig.subnet}, ${siteConfig.tailscaleCgnat}, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 127.0.0.0/8 } drop comment "agentbox: no LAN, no tailnet, no private ranges"
+          iifname "br-agentbox" oifname != "eno1" drop comment "agentbox: WAN via eno1 only"
+          oifname "br-agentbox" ct state established,related accept comment "agentbox: replies to guest flows"
+          oifname "br-agentbox" drop comment "agentbox: no inbound to guest"
+        }
+
+        # agentbox-serve forwards the guest opencode server to host
+        # loopback, and that server has no API auth. Only the host
+        # user's uid may connect to the forwarded port; other local
+        # users and system services get dropped. Local connects pass
+        # the output hook, where meta skuid is the connecting socket.
+        chain output-guard {
+          type filter hook output priority filter - 10; policy accept;
+          oifname "lo" tcp dport ${opencodePort} meta skuid != ${hostUid} drop comment "agentbox: opencode server owner only"
+        }
       '';
     };
+  };
+
+  # Forwarding for the guest segment. rp_filter stays at the host's
+  # strict default: the guest subnet is directly connected on
+  # br-agentbox, so both the guest's egress (source 10.99.0.2) and the
+  # de-NATed replies (ingress eno1, source WAN) pass a strict reverse
+  # path check. Revisit only if first-boot NAT testing shows drops.
+  boot.kernel.sysctl = {
+    "net.ipv4.ip_forward" = 1;
   };
 
   # Stop wpa_supplicant and ModemManager from running
@@ -56,6 +139,31 @@
           # off by hosts/ninja/udev-igc-fix.nix, not by this option.
           WakeOnLan = "off";
         };
+      };
+
+      # agentbox segment: bridge for the guest tap, host address is the
+      # guest default gateway. No IPv6 on this segment.
+      netdevs."10-br-agentbox" = {
+        netdevConfig = {
+          Kind = "bridge";
+          Name = "br-agentbox";
+        };
+      };
+
+      networks."50-br-agentbox" = {
+        matchConfig.Name = "br-agentbox";
+        address = ["${siteConfig.agentboxHostAddress}/24"];
+        networkConfig.IPv6AcceptRA = false;
+        # Give the bridge its address before the VM tap joins, so the
+        # Bedrock proxy bind to 10.99.0.1 does not fail-loop waiting
+        # for carrier on a bridge with no member yet.
+        networkConfig.ConfigureWithoutCarrier = true;
+      };
+
+      # Enslave the guest tap into the bridge when the VM starts it.
+      networks."60-agentbox0" = {
+        matchConfig.Name = "agentbox0";
+        networkConfig.Bridge = "br-agentbox";
       };
 
       networks."40-eno1" = {

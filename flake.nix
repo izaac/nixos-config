@@ -53,6 +53,10 @@
       url = "github:nix-community/nix-index-database";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    microvm = {
+      url = "github:microvm-nix/microvm.nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     luciole = {
       # Native Wayland file manager, not in nixpkgs yet.
       # Do NOT set inputs.nixpkgs.follows here: the upstream Cachix cache is
@@ -180,6 +184,7 @@
     in
       hostChecks
       // (nixpkgs.lib.optionalAttrs (system == "x86_64-linux") {
+        agentbox = mkEvalCheck "agentbox" self.nixosConfigurations.ninja.config.microvm.vms.agentbox.config.config.system.build.toplevel;
         formatting = treefmtEval.${system}.config.build.check self;
         # Post-quantum sops boot-decryption regression test.
         sopsPqBoot = import ./tests/sops-pq-boot.nix {

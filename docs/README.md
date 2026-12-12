@@ -58,3 +58,5 @@ Adding a new host requires only a `hosts/<name>/` directory with a `system.nix` 
 
 - [Token Optimization Playbook](agent-token-shield.md)
 - [Agent Troubleshooting](agent-troubleshooting.md)
+- [agentbox (sandboxed agent microvm on ninja)](agentbox.md)
+- [agentbox credentials (mechanisms, exposure, limits)](agentbox-auth-flow.md)
