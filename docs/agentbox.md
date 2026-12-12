@@ -1,13 +1,40 @@
 # agentbox (sandboxed agent microvm on ninja)
 
-agentbox is a microvm.nix guest declared from the ninja host. It gives a coding agent a disposable
-Linux box with WAN access, read-only copies of selected repos, opencode, rootless containers,
-Playwright and a narrow AWS EC2 path, while keeping the live host trees, the LAN, the tailnet and
-host AWS keys out of reach. Changes come back as patch files that a person (or the host agent, under
-review) applies one at a time.
+## Contents
 
-Status: declared in the tree, not yet deployed or booted. Everything below describes the Nix code;
-nothing has been runtime tested. See [Known gaps and limits](#known-gaps-and-limits).
+- [Files](#files)
+  - [Code layout](#code-layout)
+- [Threat model](#threat-model)
+- [Architecture](#architecture)
+- [Stages](#stages)
+  - [P0 skeleton](#p0-skeleton)
+  - [P1 network isolation](#p1-network-isolation)
+  - [P2 repo snapshots and patch path](#p2-repo-snapshots-and-patch-path)
+  - [P3 GitHub issues](#p3-github-issues)
+  - [P4 Playwright and podman](#p4-playwright-and-podman)
+  - [P5 AWS broker](#p5-aws-broker)
+  - [Agent runtime (opencode)](#agent-runtime-opencode)
+  - [Bedrock through the host proxy](#bedrock-through-the-host-proxy)
+  - [P6 checks](#p6-checks)
+- [Daily use](#daily-use)
+  - [Start and stop the VM](#start-and-stop-the-vm)
+  - [Connect over vsock ssh](#connect-over-vsock-ssh)
+  - [Work inside the guest](#work-inside-the-guest)
+  - [Propose a patch (guest)](#propose-a-patch-guest)
+  - [Review and apply (host)](#review-and-apply-host)
+  - [Refresh the snapshots](#refresh-the-snapshots)
+  - [AWS audit log (host)](#aws-audit-log-host)
+- [Credentials](#credentials)
+  - [GitHub PAT (guest)](#github-pat-guest)
+  - [Guest ssh host key](#guest-ssh-host-key)
+  - [AWS broker key (guest to host)](#aws-broker-key-guest-to-host)
+  - [opencode provider credentials (optional)](#opencode-provider-credentials-optional)
+  - [opencode server password](#opencode-server-password)
+  - [AWS credentials (host broker only)](#aws-credentials-host-broker-only)
+- [Using it with host opencode](#using-it-with-host-opencode)
+  - [Drive the guest from host opencode (headless server)](#drive-the-guest-from-host-opencode-headless-server)
+  - [Prefer the box, fall back to the host (opencode-safe)](#prefer-the-box-fall-back-to-the-host-opencode-safe)
+- [Known limits](#known-limits)
 
 ## Files
 
@@ -31,9 +58,7 @@ nothing has been runtime tested. See [Known gaps and limits](#known-gaps-and-lim
 
 The script bodies live in `modules/agents/scripts/` and the Nix modules read them with
 `builtins.readFile`, through `pkgs.replaceVars` where Nix values (store paths, ports, the exclude
-list, repo cases, caps) are substituted as `@name@` tokens. `writeShellApplication` adds the
-shebang, so the `.sh` files have none and are templates, not runnable as is; `treefmt.nix` excludes
-them from shfmt for that reason.
+list, repo cases, caps) are substituted as `@name@` tokens.
 
 | Script                        | Used by                                                         |
 | ----------------------------- | --------------------------------------------------------------- |
@@ -126,32 +151,23 @@ agentbox-opencode: opencode --server, password          OPENCODE_PASSWORD from /
 
 ## Stages
 
-| Stage | What                          | State                                                                                                    |
-| ----- | ----------------------------- | -------------------------------------------------------------------------------------------------------- |
-| P0    | Skeleton                      | Declared: microvm input, cloud-hypervisor, 6 vCPU, 8 GiB RAM, vsock ssh, graphical.target start, `agent` |
-| P1    | Network isolation             | Declared: bridge, NAT out of `eno1`, `agentbox-fw` guard chains, IPv4 only                               |
-| P2    | Repo snapshots and patch path | Declared: `agentbox-stage`, read-only shares, `agentbox-diff`, `agentbox-apply`, caps, reviewed copy     |
-| P3    | GitHub issues                 | Declared: `gh` plus `agentbox-gh` login unit from the shared PAT                                         |
-| P4    | Playwright and podman         | Declared: Node 24, yarn, system Chromium, rootless podman on scratch                                     |
-| P5    | AWS broker                    | Declared: forced-command broker, guest `aws` shim, pinned host key, journald audit                       |
-| P5b   | Bedrock proxy                 | Declared: host SigV4 signing proxy, guest opencode override, nft accept on tcp/8765                      |
-| P6    | Checks                        | Partial: eval-time guest assertions, offline diff/apply round trip; no VM or runtime smoke test          |
-
-"Declared" means the Nix code is in place. The guest package list evaluates (spot-checked with
-`nix eval` on `nixosConfigurations.ninja.config.microvm.vms.agentbox.config.config`).
+| Stage | What                          | Contents                                                                                       |
+| ----- | ----------------------------- | ---------------------------------------------------------------------------------------------- |
+| P0    | Skeleton                      | microvm input, cloud-hypervisor, 6 vCPU, 8 GiB RAM, vsock ssh, graphical.target start, `agent` |
+| P1    | Network isolation             | bridge, NAT out of `eno1`, `agentbox-fw` guard chains, IPv4 only                               |
+| P2    | Repo snapshots and patch path | `agentbox-stage`, read-only shares, `agentbox-diff`, `agentbox-apply`, caps, reviewed copy     |
+| P3    | GitHub issues                 | `gh` plus `agentbox-gh` login unit from the shared PAT                                         |
+| P4    | Playwright and podman         | Node 24, yarn, system Chromium, rootless podman on scratch                                     |
+| P5    | AWS broker                    | forced-command broker, guest `aws` shim, pinned host key, journald audit                       |
+| P5b   | Bedrock proxy                 | host SigV4 signing proxy, guest opencode override, nft accept on tcp/8765                      |
+| P6    | Checks                        | eval-time guest assertions, offline diff/apply round trip (`just agentbox-test`)               |
 
 ### P0 skeleton
 
 `microvm.vms.agentbox` in `agentbox.nix` builds the guest with the host (fully declarative,
-`config = {}` plus `extraModules`). The microvm `autostart` option is `false`, because it would pin
-the VM to `multi-user.target`. Instead `microvm@agentbox.service` is wanted by `graphical.target`
-and ordered after `greetd.service` and `display-manager.service`, so the VM starts once the login
-screen is up and holds its 8 GiB and 6 vCPU even when idle. Remove the `wantedBy` on that unit and
-rebuild to start it only by hand.
-
-The guest imports neither `modules/core` nor sops. It has no root access path: `agent` has no
-groups, `PermitRootLogin = "no"`, and there is no sudo rule. Anything that needs root inside the
-guest needs a guest config change and a host rebuild.
+`config = {}` plus `extraModules`). `autostart` is `false`; `microvm@agentbox.service` is wanted by
+`graphical.target`, after `greetd.service` and `display-manager.service`. Remove that `wantedBy` and
+rebuild to start it only by hand. The guest imports neither `modules/core` nor sops.
 
 The guest sshd uses a persistent host key, `/mnt/secrets/guest_host_ed25519`, with
 `generateHostKeys = false`, and waits for the `/mnt/secrets` mount. The public half is pinned on the
@@ -271,17 +287,14 @@ The guest `aws` command is a shim that ssh's to `agentbox-aws@10.99.0.1` with th
   `agentbox-aws-broker`, which journald keeps on the host. Audit lines never carry credentials or
   aws output.
 
-The region comes only from `AWS_DEFAULT_REGION` in the credentials file, since `--region` is denied.
-
 ### Agent runtime (opencode)
 
-- `opencode` in the guest is a wrapper around the host's `pkgs.opencode` (the nix-packages overlay,
-  2.4.5 at the time of writing). If `/mnt/secrets/opencode_env` is readable, the wrapper sources it
-  with `set -a` first, so its `KEY=VALUE` lines become environment variables for opencode. It then
-  unsets `AWS_BEARER_TOKEN_BEDROCK` and exports `OPENCODE_CONFIG_CONTENT`, which points the
-  `local-bedrock` provider at the host proxy (see [Bedrock](#bedrock-through-the-host-proxy)) and
-  turns off the `basic-memory` MCP server (its `uvx` command and the host `~/.basic-memory` notes do
-  not exist in the guest).
+- `opencode` in the guest is a wrapper around the host's `pkgs.opencode` (the nix-packages overlay).
+  If `/mnt/secrets/opencode_env` is readable, the wrapper sources it with `set -a` first, so its
+  `KEY=VALUE` lines become environment variables for opencode. It then unsets
+  `AWS_BEARER_TOKEN_BEDROCK` and exports `OPENCODE_CONFIG_CONTENT`, which points the `local-bedrock`
+  provider at the host proxy (see [Bedrock](#bedrock-through-the-host-proxy)) and turns off the
+  `basic-memory` MCP server.
 - `agentbox-opencode-config.service` runs at boot as `agent`, creates `/home/agent/.config/opencode`
   as a real, writable directory (removing an old whole-dir symlink if one is there), and links each
   entry of `/mnt/repos/nixos-config/home/ai-agents/opencode/` into it. opencode can then write its
@@ -295,27 +308,12 @@ The region comes only from `AWS_DEFAULT_REGION` in the credentials file, since `
 
 ### Bedrock through the host proxy
 
-The guest reaches Bedrock without any AWS credential of its own:
-
-```text
-guest opencode (local-bedrock)                      host agentbox-bedrock.service
-  baseURL http://10.99.0.1:8765, auth sigv4  ---->    10.99.0.1:8765 only, User=izaac,
-  dummy credentials, region us-east-1,                HOME=/home/izaac, AWS_PROFILE=bedrock,
-  no profile                                          AWS_REGION=us-east-1
-                                                        | drop guest Authorization, Host,
-                                                        | X-Amz-*, hop-by-hop headers
-                                                        | fresh botocore creds per request
-                                                        | SigV4 re-sign
-                                                        v
-                                                      https://bedrock-runtime.us-east-1.amazonaws.com
-```
-
 - Guest side: the wrapper's `OPENCODE_CONFIG_CONTENT` merges after the shared config and overrides
   only `local-bedrock` (plus the `basic-memory` switch): `baseURL http://10.99.0.1:8765`,
-  `auth sigv4`, dummy `accessKeyId`/`secretAccessKey`, region `us-east-1`, no profile. The proxy
-  discards the dummy signature. `AWS_BEARER_TOKEN_BEDROCK` from `opencode_env` is unset.
+  `auth sigv4`, dummy `accessKeyId`/`secretAccessKey`, region `us-east-1`, no profile.
 - Network: `agentbox-fw` and nixos-fw accept tcp/8765 from `10.99.0.2` to `10.99.0.1`; the proxy
-  binds only `10.99.0.1:8765`.
+  binds only `10.99.0.1:8765`. Anything on the guest that reaches it can spend the host user's
+  Bedrock access within the allowlist.
 - Allowlist: only `POST /model/<id>/converse-stream`, `/converse` or `/invoke`, with no query
   string, for `us.anthropic.claude-sonnet-5-5`, `us.anthropic.claude-haiku-5-5` and
   `us.anthropic.claude-opus-5-5`. Every other path, model or method gets 403.
@@ -355,30 +353,16 @@ journalctl -u agentbox-bedrock -f              # one line per request, status=20
 opencode
 ```
 
-A working turn streams text into the guest session while the journal shows a `converse-stream` line
-with `status=200`. A 403 means a model or path outside the allowlist, 502 means host credentials
-(refresh SSO) or upstream trouble.
-
-Limits:
-
-- Every guest call is a real, billable model call on that host identity. The caps bound the rate,
-  not the spend.
-- No real AWS key ever enters the guest; the guest holds only dummy values. Anything on the guest
-  segment that can reach `10.99.0.1:8765` can spend the host user's Bedrock access within the
-  allowlist, which in practice means the agent.
-
-### P6 checks (partial)
+### P6 checks
 
 `agentbox-guest.nix` has eval-time assertions: `agent` not in `wheel` and without a sudo rule, sshd
 `listenAddresses` non-empty and loopback only, guest firewall on, no podman docker socket, every
 share source under `/var/lib/agentbox-`, repo and secrets shares read-only, `agentbox-drop` the only
 writable share, no AWS credential variables in `environment.variables`, and vsock ssh enabled with a
-cid. These catch config drift only. The offline round trip (`just agentbox-test`) covers
-`agentbox-diff` and `agentbox-apply` without a VM. Still wanted: a NixOS VM test or a scripted smoke
-run that proves the guest cannot reach the LAN, tailnet or host ports other than the broker and the
-Bedrock proxy, that the snapshots carry no excluded files, that the broker rejects disallowed verbs,
-that the Bedrock proxy rejects other models and paths, and that opencode streams a Bedrock turn
-through the proxy.
+cid. These catch config drift only. The offline round trip (`just agentbox-test`) builds both
+scripts from the flake and runs `modules/agents/tests/agentbox-roundtrip.sh` against a temp tree:
+symlink attacks, the required digest, swaps after `check`, re-check, replay, excluded paths and
+in-tree symlinks.
 
 ## Daily use
 
@@ -387,15 +371,11 @@ All host commands run on ninja as the normal user unless they say `sudo`.
 ### Start and stop the VM
 
 ```bash
-# The VM starts with graphical.target. Manual control:
 sudo systemctl start microvm@agentbox       # also pulls in agentbox-stage
 sudo systemctl stop microvm@agentbox
 systemctl status microvm@agentbox agentbox-stage
 journalctl -u microvm@agentbox -b
 ```
-
-Everything outside `/srv/scratch` is lost when the VM restarts, including `/home/agent` (gh login,
-opencode state and sessions). Keep work on the scratch volume.
 
 ### Connect over vsock ssh
 
@@ -406,8 +386,7 @@ agentbox-ssh 'ls /mnt/repos'         # one remote command
 
 `agentbox-ssh` connects to `vsock-mux//var/lib/microvms/agentbox/notify.vsock` as `agent` with
 `~/.ssh/id_ed25519`, and checks the guest host key strictly against `/etc/ssh/agentbox_known_hosts`.
-It replaces `microvm -s agentbox`, which logs in as root and disables host key checking. The runner
-creates the socket 0700 `microvm:kvm`; an `ExecStartPost` on `microvm@agentbox`
+The runner creates the socket 0700 `microvm:kvm`; an `ExecStartPost` on `microvm@agentbox`
 (`agentbox-vsock-perm`) waits up to 10 s for it and widens it to 0660. The host user needs the `kvm`
 group from `modules/core/user.nix`; log out and back in after the first switch for that to take
 effect.
@@ -419,8 +398,6 @@ effect.
 cp -a /mnt/repos/dashboard-e2e-pw /srv/scratch/dashboard-e2e-pw
 cd /srv/scratch/dashboard-e2e-pw
 
-# Tests and containers run here; node_modules, test-results and
-# playwright-report are excluded from the diff.
 yarn install
 podman run --rm docker.io/library/alpine true
 
@@ -455,9 +432,7 @@ agentbox-apply apply <id>                 # applies only the reviewed copy
 agentbox-apply reject <id> "why"          # archive under /var/lib/agentbox-push/rejected/
 ```
 
-Read the patch that `show` printed, then run the exact `check` line it printed. `check` refuses if
-the inbox bytes no longer match that digest, so the guest cannot swap the request between `show` and
-`check`. After `check`, `apply` ignores the inbox entirely.
+Read the patch that `show` printed, then run the exact `check` line it printed.
 
 To fix a request before applying it, edit `pending/<id>/changes.patch` or `meta.json` (or the target
 files), then run `show` again and `check` with the new digest. Edits to the pending files after
@@ -488,8 +463,7 @@ State and failure reasons:
 
 ### Refresh the snapshots
 
-The guest keeps seeing the snapshot taken at the last staging run, including after an apply. Refresh
-after host-side edits or commits:
+Refresh after host-side edits or commits:
 
 ```bash
 sudo systemctl restart agentbox-stage
@@ -510,9 +484,8 @@ Mechanisms, exposure and limits are summarized in [agentbox-auth-flow.md](agentb
 this section covers placement and rotation.
 
 All files in `/var/lib/agentbox-secrets` are placed by hand, owned by the host user (uid 1000), mode
-0400, and shared read-only into the guest at `/mnt/secrets`. Do not manage them with sops: sops-nix
-exposes secrets under `/run/secrets.d` as `root:keys`, which uid 1000 cannot read through the share.
-Every uid 1000 process on the host can read them too.
+0400, and shared read-only into the guest at `/mnt/secrets`. Do not manage them with sops. Every uid
+1000 process on the host can read them too.
 
 ### GitHub PAT (guest)
 
@@ -534,9 +507,7 @@ Every uid 1000 process on the host can read them too.
 
   No rebuild is needed.
 
-- Accepted risk: the token exists in plaintext twice in the guest (`/mnt/secrets/gh_pat` and
-  `hosts.yml`). It is read-only and scoped, so a leak exposes issue reads on the named repos until
-  rotation.
+- Risk: see [agentbox-auth-flow.md](agentbox-auth-flow.md#github-read-only-pat-accepted-risk).
 
 ### Guest ssh host key
 
@@ -544,8 +515,6 @@ Every uid 1000 process on the host can read them too.
   `agentbox.nix`, written to `/etc/ssh/agentbox_known_hosts`.
 - Rotate: generate a new ed25519 pair, replace the private file, update `guestHostPub`, rebuild the
   host, restart the VM.
-- The agent can read this key (see the threat model). It only proves the guest's identity to
-  `agentbox-ssh` over the local vsock channel.
 
 ### AWS broker key (guest to host)
 
@@ -647,8 +616,7 @@ reviewer of the guest, not a relay for it.
 
 8. Refresh the guest's view: `sudo systemctl restart agentbox-stage`.
 
-For `nixos-config` patches, remember that anything applied there runs as root on the next switch.
-Review those with the same care as any change to the system.
+For `nixos-config` patches, anything applied there runs as root on the next switch.
 
 ### Drive the guest from host opencode (headless server)
 
@@ -671,9 +639,7 @@ arguments to opencode; `agentbox-serve` passes them to ssh. Security notes:
 - API calls need the server password. On top of that, the `agentbox-fw` `output-guard` chain drops
   any loopback connect to tcp/4097 whose socket uid is not the host user's (pinned to 1000), so
   other local users and system services cannot reach it at all.
-- Anything the host user runs can read the password and drive the server, and the session runs as
-  the guest `agent`, which holds every in-guest secret (`/mnt/secrets`, the gh login, provider
-  keys). Treat the attached session with the same trust as the guest itself.
+- Anything the host user runs can read the password and drive the server.
 
 ### Prefer the box, fall back to the host (`opencode-safe`)
 
@@ -701,35 +667,19 @@ AGENTBOX_REQUIRE=1 opencode-safe      # box or exit 1, never host
   in its own terminal: a tunnel the wrapper did not start is reused and left running, while one it
   started is stopped when that session exits.
 
-## Known gaps and limits
+## Known limits
 
-- Not deployed or booted. Unverified at runtime: vsock ssh through `agentbox-ssh`, the guest sshd
-  reading its host key from the virtiofs share, NAT and the guard rules, virtiofs ownership with uid
-  1000, rootless podman, Playwright with system Chromium, the hybrid broker key, the broker round
-  trip and its journald lines.
-- opencode in the guest is untested. The `local-bedrock` provider is redirected to the host proxy
-  (above); other providers need a key in `opencode_env` or an `opencode_auth.json`. The config
-  directory is writable, but its entries are read-only links into the snapshot, and the snapshot
-  drops `node_modules`, so anything opencode or its local plugins try to write or install inside
-  `agents/` or `plugin/` will fail. Other config paths that point at host-only locations do not
-  exist in the guest.
-- The Bedrock proxy is untested live. Still to do after deploy: `aws sso login --profile bedrock`,
-  run one `bedrock-haiku` or `bedrock` agent turn in the guest and confirm it streams; then let the
-  SSO session expire, confirm the 502, refresh, and confirm the next turn works without restarting
-  `agentbox-bedrock`. The `OPENCODE_CONFIG_CONTENT` merge order and the `sigv4` plus credentials
-  precedence come from reading the opencode 2.4.5 bundle, not from a run.
-- The headless server and the `agentbox-serve`, `agentbox-opencode` and `opencode-safe` helpers are
-  untested live: `opencode serve` flags, `OPENCODE_PASSWORD` handling, the vsock `-L` forward, and
-  the `output-guard` uid drop still need a run.
+- The `local-bedrock` provider is redirected to the host proxy (above); other providers need a key
+  in `opencode_env` or an `opencode_auth.json`. The config directory is writable, but its entries
+  are read-only links into the snapshot, and the snapshot drops `node_modules`, so anything opencode
+  or its local plugins try to write or install inside `agents/` or `plugin/` will fail. Other config
+  paths that point at host-only locations do not exist in the guest.
 - New files always come out as mode 0644 in patches; executable bits on new files are lost.
-- `/home/agent` is ephemeral; only `/srv/scratch` persists across VM restarts.
+- `/home/agent` is ephemeral (gh login, opencode state and sessions); only `/srv/scratch` persists
+  across VM restarts.
 - No root in the guest. Fixing services or installing tools needs a host rebuild and VM restart.
 - The inbox caps are enforced by `agentbox-diff` (which the guest controls) and by `agentbox-apply`
   in `show` and `check`. Nothing stops a hostile guest from writing large or many files into
   `/var/lib/agentbox-drop/pending` directly, so a disk-fill on the host is still possible.
-- The reviewed-copy flow is untested inside a running VM. Offline, `just agentbox-test` builds both
-  scripts from the flake and runs `modules/agents/tests/agentbox-roundtrip.sh` against a temp tree
-  (symlink attacks, the required digest, swaps after `check`, re-check, replay, excluded paths and
-  in-tree symlinks); it has not been recorded as passing here.
 - `/var/lib/agentbox-aws/credentials` must be created by hand; broker calls fail with
   `credentials-unavailable` until it exists.

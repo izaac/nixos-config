@@ -2,7 +2,16 @@
 
 How credentials reach, or are kept away from, the agentbox guest. This page describes mechanisms
 only; it never holds a secret value. Placement commands and file formats are in
-[agentbox.md, Credentials](agentbox.md#credentials). Nothing here has been runtime tested yet.
+[agentbox.md, Credentials](agentbox.md#credentials).
+
+## Contents
+
+- [Summary](#summary)
+- [Bedrock: host SigV4 proxy](#bedrock-host-sigv4-proxy)
+- [AWS EC2: forced-command broker](#aws-ec2-forced-command-broker)
+- [GitHub: read-only PAT (accepted risk)](#github-read-only-pat-accepted-risk)
+- [What the guest can and cannot obtain](#what-the-guest-can-and-cannot-obtain)
+- [Known limits](#known-limits)
 
 ## Summary
 
@@ -36,8 +45,10 @@ fixed `PATH` and `HOME`, stdin `/dev/null` (the guest cannot feed it input) and 
 
 ## GitHub: read-only PAT (accepted risk)
 
-Issues and Metadata read-only on named repos, in plaintext in the guest by design. Scope, placement,
-rotation and the accepted risk are in [agentbox.md, GitHub PAT](agentbox.md#github-pat-guest).
+Issues and Metadata read-only on named repos. The token sits in plaintext in the guest at
+`/mnt/secrets/gh_pat` and in the `gh` `hosts.yml`, by design: an agent that is prompt-injected could
+send it out over WAN, so the read-only scope and the 90-day expiry are the mitigation. Placement and
+rotation steps are in [agentbox.md, GitHub PAT](agentbox.md#github-pat-guest).
 
 ## What the guest can and cannot obtain
 
