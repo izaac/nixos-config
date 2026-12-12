@@ -14,6 +14,7 @@
   - [P4 Playwright and podman](#p4-playwright-and-podman)
   - [P5 AWS broker](#p5-aws-broker)
   - [Agent runtime (opencode)](#agent-runtime-opencode)
+  - [MCP servers](#mcp-servers)
   - [Bedrock through the host proxy](#bedrock-through-the-host-proxy)
   - [P6 checks](#p6-checks)
 - [Daily use](#daily-use)
@@ -50,7 +51,7 @@
 | `hosts/ninja/network.nix`                    | `br-agentbox` bridge, NAT, `agentbox-fw` nftables guard, broker, proxy and tunnel port rules         |
 | `hosts/ninja/ssh.nix`                        | The existing key-only sshd the broker rides on                                                       |
 | `modules/core/user.nix`                      | Adds the host user to `kvm`, for the VM's vsock socket                                               |
-| `lib/site.nix`                               | Guest and host addresses, MAC, `agentboxRepos` (the repo list)                                       |
+| `lib/site.nix`                               | Guest and host addresses, MAC, `agentboxRepos`, optional `agentboxNotesDir`                          |
 | `lib/user.nix`                               | `sshKeys.ninja`, the only key authorized for `agent` in the guest                                    |
 | `hosts/ninja/configuration.nix`              | Imports `agentbox.nix`, `agentbox-aws.nix` and `agentbox-bedrock.nix`                                |
 
@@ -106,12 +107,13 @@ ninja (host)                                          agentbox (guest, cloud-hyp
 -----------------------------------------------       ------------------------------------------
 live repos (lib/site.nix agentboxRepos)
    | agentbox-stage.service (wipe, rsync
-   | --safe-links, User=izaac, shared excludes)
+   | --safe-links, User=<user>, shared excludes)
    v
 /var/lib/agentbox-stage/<name>  --virtiofs ro-->      /mnt/repos/<name>   (sanitized snapshot)
                                                         nixos-config/home/ai-agents/opencode/*
                                                         linked per entry into a writable
                                                         ~agent/.config/opencode
+/var/lib/agentbox-stage/basic-memory-notes  --virtiofs ro-->  /mnt/notes (<notes dir>, optional)
 /var/lib/agentbox-secrets       --virtiofs ro-->      /mnt/secrets
   gh_pat, aws_broker_ed25519,                           gh login, aws shim key, sshd host key,
   guest_host_ed25519,                                   opencode serve password,
@@ -136,7 +138,7 @@ br-agentbox 10.99.0.1  <---- tap agentbox0 ---->     10.99.0.2, gw 10.99.0.1, DN
 main sshd :22, user agentbox-aws               <--  aws shim: ssh -i /mnt/secrets/aws_broker_ed25519
   restrict, from=10.99.0.2, command=broker            agentbox-aws@10.99.0.1 "<args>"
 
-agentbox-bedrock 10.99.0.1:8765 (User=izaac,   <--  opencode wrapper: local-bedrock baseURL
+agentbox-bedrock 10.99.0.1:8765 (User=<user>,  <--  opencode wrapper: local-bedrock baseURL
   AWS_PROFILE=bedrock, ~/.aws SSO cache)              http://10.99.0.1:8765, dummy sigv4 creds
   strip auth, re-sign SigV4, stream  --https-->  bedrock-runtime.us-east-1.amazonaws.com
 
@@ -196,9 +198,9 @@ host in `/etc/ssh/agentbox_known_hosts` (alias `agentbox`).
 `agentbox-stage.service` (oneshot, runs as the host user, before the VM and its virtiofsd) removes
 each `/var/lib/agentbox-stage/<name>` and rsyncs every `agentboxRepos` entry into it fresh with
 `--safe-links --delete --delete-excluded`. `--safe-links` drops absolute symlinks and links that
-point outside the tree (for example `dashboard-e2e-pw/muster -> /home/izaac/repos/muster`), and the
-wipe first makes sure a link dropped this way cannot survive from an earlier snapshot. The exclude
-list in `agentbox.nix` is the single policy shared by staging, `agentbox-diff` and `agentbox-apply`:
+point outside the tree (for example `dashboard-e2e-pw/muster -> <home>/repos/muster`), and the wipe
+first makes sure a link dropped this way cannot survive from an earlier snapshot. The exclude list
+in `agentbox.nix` is the single policy shared by staging, `agentbox-diff` and `agentbox-apply`:
 
 ```text
 .env  .env.*  *.pem  *.key  *.p12  *.pfx  id_rsa*  id_ed25519*
@@ -293,8 +295,8 @@ The guest `aws` command is a shim that ssh's to `agentbox-aws@10.99.0.1` with th
   If `/mnt/secrets/opencode_env` is readable, the wrapper sources it with `set -a` first, so its
   `KEY=VALUE` lines become environment variables for opencode. It then unsets
   `AWS_BEARER_TOKEN_BEDROCK` and exports `OPENCODE_CONFIG_CONTENT`, which points the `local-bedrock`
-  provider at the host proxy (see [Bedrock](#bedrock-through-the-host-proxy)) and turns off the
-  `basic-memory` MCP server.
+  provider at the host proxy (see [Bedrock](#bedrock-through-the-host-proxy)) and sets the
+  `basic-memory` MCP entry (see [MCP servers](#mcp-servers)). It also exports `OPENCODE_CONFIG`.
 - `agentbox-opencode-config.service` runs at boot as `agent`, creates `/home/agent/.config/opencode`
   as a real, writable directory (removing an old whole-dir symlink if one is there), and links each
   entry of `/mnt/repos/nixos-config/home/ai-agents/opencode/` into it. opencode can then write its
@@ -306,10 +308,37 @@ The guest `aws` command is a shim that ssh's to `agentbox-aws@10.99.0.1` with th
   level or under `provider`/`providers`), so a stored Bedrock credential cannot override the proxy
   settings.
 
+### MCP servers
+
+- `basic-memory`: set `agentboxNotesDir` in `lib/site.nix` (relative to the host user's home, or
+  absolute; `null` or absent disables it). `agentbox-stage` snapshots `<notes dir>` and the guest
+  mounts it read-only at `/mnt/notes`; its index and config stay guest-local under `/srv/scratch`.
+  Refresh with `sudo systemctl restart agentbox-stage`.
+- Guest writes to the notes fail by design. `uvx` fetches basic-memory over WAN.
+- Exposure: the agent can read every note in `<notes dir>` and could send them out over WAN
+  (accepted). Keep private material out of that directory.
+- `nixos`: stays disabled; the guest points it at the packaged `mcp-nixos` instead of `nix run`, and
+  a project can still enable it with a full entry.
+
+Adding an MCP server: add an entry to `guestMcpServers` in `modules/agents/agentbox-guest.nix`. The
+helper builds the full opencode entry and adds the package to `systemPackages`.
+
+```nix
+my-server = {
+  layer = "default"; package = pkgs.my-mcp; bin = "my-mcp"; # disabled until enabled = true
+};
+```
+
+- Full entries only: opencode reads servers from `mcp.servers.<name>` and ignores partial entries,
+  so the helper always writes `type`, `command` and `disabled`.
+- `layer = "default"` goes to the `OPENCODE_CONFIG` file, below project config, so a project can
+  re-enable it with its own full entry. `layer = "forced"` goes to the inline
+  `OPENCODE_CONFIG_CONTENT`, which replaces the whole entry and beats projects (as `basic-memory`).
+
 ### Bedrock through the host proxy
 
 - Guest side: the wrapper's `OPENCODE_CONFIG_CONTENT` merges after the shared config and overrides
-  only `local-bedrock` (plus the `basic-memory` switch): `baseURL http://10.99.0.1:8765`,
+  only `local-bedrock` (plus the `basic-memory` entry): `baseURL http://10.99.0.1:8765`,
   `auth sigv4`, dummy `accessKeyId`/`secretAccessKey`, region `us-east-1`, no profile.
 - Network: `agentbox-fw` and nixos-fw accept tcp/8765 from `10.99.0.2` to `10.99.0.1`; the proxy
   binds only `10.99.0.1:8765`. Anything on the guest that reaches it can spend the host user's

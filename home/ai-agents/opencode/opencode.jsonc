@@ -328,13 +328,6 @@
         "protocol": "2026-07-28",
         "disabled": true,
       },
-      // daily.dev MCP: disabled globally like nixos MCP, enable per project.
-      // Beta, free tier is 200 requests/30 days, OAuth sign-in via /mcps.
-      "daily-dev": {
-        "type": "remote",
-        "url": "https://api.daily.dev/mcp",
-        "disabled": true,
-      },
       // Basic Memory: local-first knowledge graph in plain markdown at
       // ~/.basic-memory. Enabled globally so memory is available in every
       // session. Version pinned so upgrades are explicit. First run pulls

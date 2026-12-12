@@ -56,7 +56,9 @@ Can obtain (everything in `/mnt/secrets` is readable by the agent's uid):
 
 - the GitHub PAT, the broker ssh private key, the guest ssh host key, the opencode server password;
 - whatever is placed in `opencode_env` or `opencode_auth.json`;
-- the dummy Bedrock values and the output of allowlisted broker and proxy calls.
+- the dummy Bedrock values and the output of allowlisted broker and proxy calls;
+- every note in `<notes dir>` when `agentboxNotesDir` is set: read-only at `/mnt/notes`, and it
+  could be sent over WAN (accepted, see [MCP servers](agentbox.md#mcp-servers)).
 
 Cannot obtain:
 

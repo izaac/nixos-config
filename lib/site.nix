@@ -26,32 +26,38 @@
   # modules/agents/agentbox-guest.nix mounts that snapshot read-only.
   # The guest never sees the live trees, so files the staging exclude
   # list drops (for example .env files) cannot be read from the guest.
+  # A source is relative to the host user's home, or absolute.
   agentboxRepos = [
     {
       name = "ui-qa-plans";
-      source = "/home/izaac/Documents/ui-qa-plans";
+      source = "Documents/ui-qa-plans";
     }
     {
       name = "dashboard-e2e-pw";
-      source = "/home/izaac/repos/dashboard-e2e-pw";
+      source = "repos/dashboard-e2e-pw";
     }
     {
       name = "dashboard";
-      source = "/home/izaac/repos/dashboard";
+      source = "repos/dashboard";
     }
     {
       name = "muster";
-      source = "/home/izaac/repos/muster";
+      source = "repos/muster";
     }
     {
       name = "nixos-config";
-      source = "/home/izaac/nixos-config";
+      source = "nixos-config";
     }
     {
       name = "scripts";
-      source = "/home/izaac/repos/scripts";
+      source = "repos/scripts";
     }
   ];
+
+  # Optional notes dir for the basic-memory MCP, relative to the host
+  # user's home or absolute. null (or absent): no share, MCP disabled.
+  # Mounted read-only at /mnt/notes in the guest.
+  agentboxNotesDir = "basic-memory";
 
   # Tailscale CGNAT range, denied as a guest destination on the host.
   tailscaleCgnat = "100.64.0.0/10";

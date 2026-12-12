@@ -24,12 +24,14 @@
 # line per request (verb, allowlisted path or "-", status, ms) goes
 # to stderr/journald.
 {
+  config,
   pkgs,
   userConfig,
   siteConfig,
   ...
 }: let
   inherit (userConfig) username;
+  userHome = config.users.users.${username}.home;
   proxyPython = pkgs.python3.withPackages (ps: [ps.botocore]);
   proxyScript = pkgs.writeText "agentbox-bedrock-proxy.py" (
     builtins.readFile ./agentbox-bedrock-proxy.py
@@ -47,7 +49,7 @@ in {
   # minutes before expiry, so that one directory must stay writable.
   # tmpfiles creates it 0700 owned by the host user if needed.
   systemd.tmpfiles.rules = [
-    "d /home/${username}/.aws/sso/cache 0700 ${username} users - -"
+    "d ${userHome}/.aws/sso/cache 0700 ${username} users - -"
   ];
 
   systemd.services.agentbox-bedrock = {
@@ -61,7 +63,7 @@ in {
       User = username;
       Group = "users";
       Environment = [
-        "HOME=/home/${username}"
+        "HOME=${userHome}"
         "AWS_PROFILE=bedrock"
         "AWS_REGION=us-east-1"
         "AGENTBOX_BEDROCK_BIND=${siteConfig.agentboxHostAddress}"
@@ -83,7 +85,7 @@ in {
       # The SSO cache is the one exception: botocore writes a renewed
       # token there shortly before expiry (see tmpfiles rule above).
       ProtectHome = "read-only";
-      ReadWritePaths = ["/home/${username}/.aws/sso/cache"];
+      ReadWritePaths = ["${userHome}/.aws/sso/cache"];
       ProtectSystem = "strict";
     };
   };

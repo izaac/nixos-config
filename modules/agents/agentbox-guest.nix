@@ -151,18 +151,98 @@
   # per request. opencode_env stays for other providers only: any
   # AWS_BEARER_TOKEN_BEDROCK line sourced from it is unset here.
   #
-  # basic-memory MCP is disabled in the guest: its command is
-  # `uvx basic-memory@1.0.0 mcp`, and neither uv nor the personal
-  # ~/.basic-memory notes are available here. Enable it only after
-  # installing uv and deliberately sharing the notes directory.
+  # MCP servers. Add one by adding an entry to guestMcpServers; the
+  # helper below builds the full opencode entry (type, command,
+  # disabled) and splits entries by layer into two JSON documents:
+  #   default: OPENCODE_CONFIG file, below project config, so a
+  #            project can re-enable the entry with its own full entry.
+  #   forced:  OPENCODE_CONFIG_CONTENT inline document, which replaces
+  #            the whole entry and beats project config.
+  # Fields: layer, enabled (default false), command, or package + bin
+  # (+ args) which builds command from the package and puts the package
+  # in systemPackages; environment and extra (any further opencode
+  # entry keys, such as timeout) are optional.
+  #
+  # basic-memory: forced, on only when siteConfig.agentboxNotesDir is
+  # set, reading the notes snapshot at /mnt/notes (read-only). Its
+  # config, index and caches are guest-local under /srv/scratch. Keep
+  # the version pin in sync with home/ai-agents/opencode/opencode.jsonc.
+  # nixos: default layer, disabled, repoints the shared `nix run`
+  # command at pkgs.mcp-nixos.
+  notesEnabled = (siteConfig.agentboxNotesDir or null) != null;
+  guestMcpServers = {
+    nixos = {
+      layer = "default";
+      package = pkgs.mcp-nixos;
+      bin = "mcp-nixos";
+    };
+    basic-memory =
+      if notesEnabled
+      then {
+        layer = "forced";
+        enabled = true;
+        package = pkgs.uv;
+        bin = "uvx";
+        args = ["basic-memory@1.0.0" "mcp"];
+        environment = {
+          BASIC_MEMORY_NO_PROMOS = "1";
+          BASIC_MEMORY_CONFIG_DIR = "/srv/scratch/basic-memory";
+          BASIC_MEMORY_HOME = "/mnt/notes";
+          BASIC_MEMORY_DEFAULT_PROJECT = "main";
+          BASIC_MEMORY_ENSURE_FRONTMATTER_ON_SYNC = "false";
+          UV_CACHE_DIR = "/srv/scratch/uv-cache";
+          # onnxruntime (via basic-memory's fastembed) has no wheels for
+          # the newest Python, so pin an older interpreter.
+          UV_PYTHON = "${pkgs.python313}/bin/python3";
+          # Wheels fetched by uvx (greenlet, onnxruntime) need libstdc++
+          # and zlib, which a Nix python does not find on its own.
+          LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath [
+            pkgs.stdenv.cc.cc.lib
+            pkgs.zlib
+          ];
+          UV_PYTHON_DOWNLOADS = "never";
+        };
+        extra = {
+          protocol = "2026-07-28";
+          timeout.startup = 120000;
+        };
+      }
+      else {
+        layer = "forced";
+        command = ["true"];
+      };
+  };
+  mcpEntry = spec:
+    {
+      type = "local";
+      command =
+        spec.command
+        or (["${spec.package}/bin/${spec.bin}"] ++ (spec.args or []));
+      disabled = !(spec.enabled or false);
+    }
+    // lib.optionalAttrs (spec ? environment) {inherit (spec) environment;}
+    // (spec.extra or {});
+  mcpLayer = layer:
+    lib.mapAttrs (_: mcpEntry) (
+      lib.filterAttrs (_: spec: spec.layer == layer) guestMcpServers
+    );
+  mcpDefaultConfig = pkgs.writeText "opencode-mcp-default.json" (
+    builtins.toJSON {mcp.servers = mcpLayer "default";}
+  );
+  mcpForcedServers = builtins.toJSON (mcpLayer "forced");
+  mcpPackages = lib.concatMap (spec: lib.optional (spec ? package) spec.package) (
+    lib.attrValues guestMcpServers
+  );
   opencodeWrapper = pkgs.writeShellApplication {
     name = "opencode";
     # Body lives in ./scripts/opencode-wrapper.sh (no shebang; this
-    # wrapper adds it). @agentboxHostAddress@ is the host address on
-    # the agentbox segment and @opencode@ the real binary path.
+    # wrapper adds it). Placeholders: host address, real binary, the
+    # default-layer MCP config file and the forced-layer MCP entries.
     text = builtins.readFile (pkgs.replaceVars ./scripts/opencode-wrapper.sh {
       inherit (siteConfig) agentboxHostAddress;
       opencode = "${pkgs.opencode}";
+      mcpDefaultConfig = "${mcpDefaultConfig}";
+      inherit mcpForcedServers;
     });
   };
   # Password for the headless server. Without OPENCODE_PASSWORD the
@@ -226,9 +306,10 @@ in {
           (share:
             share.tag
             == "agentbox-secrets"
+            || share.tag == "agentbox-notes"
             || lib.hasPrefix "/mnt/repos/" share.mountPoint)
           config.microvm.shares);
-      message = "agentbox: repo shares and the agentbox-secrets share must be readOnly;";
+      message = "agentbox: repo shares, the agentbox-notes share and the agentbox-secrets share must be readOnly;";
     }
     {
       assertion =
@@ -333,7 +414,16 @@ in {
           readOnly = false;
           securityModel = "passthrough";
         }
-      ];
+      ]
+      # Notes snapshot (agentboxNotesDir), read-only; see docs/agentbox.md.
+      ++ lib.optional notesEnabled {
+        tag = "agentbox-notes";
+        source = "/var/lib/agentbox-stage/basic-memory-notes";
+        mountPoint = "/mnt/notes";
+        proto = "virtiofs";
+        readOnly = true;
+        securityModel = "passthrough";
+      };
     # Writable scratch for clones and build output. size is in MiB, so
     # 8192 is 8 GiB. The image is auto-created in the VM state directory
     # on the host (relative paths resolve against the runner cwd).
@@ -415,19 +505,22 @@ in {
   # repo version against the system Chromium instead, and skip its
   # browser download. No PLAYWRIGHT_BROWSERS_PATH is set for the same
   # reason.
-  environment.systemPackages = [
-    pkgs.git
-    pkgs.gh
-    pkgs.nodejs_24
-    pkgs.yarn
-    pkgs.chromium
-    # Refresh the scratch copy from the read-only share without touching
-    # node_modules or other build output.
-    pkgs.rsync
-    agentboxDiff
-    awsBroker
-    opencodeWrapper
-  ];
+  environment.systemPackages =
+    [
+      pkgs.git
+      pkgs.gh
+      pkgs.nodejs_24
+      pkgs.yarn
+      pkgs.chromium
+      # Refresh the scratch copy from the read-only share without touching
+      # node_modules or other build output.
+      pkgs.rsync
+      agentboxDiff
+      awsBroker
+      opencodeWrapper
+    ]
+    # Packages behind guestMcpServers entries (mcp-nixos, uv for uvx).
+    ++ mcpPackages;
 
   # Pinned ninja host key for the aws broker ssh hop, copied from
   # /etc/ssh/ssh_host_ed25519_key.pub on ninja. The wrapper requires

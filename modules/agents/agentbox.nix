@@ -27,6 +27,7 @@
 # guest never writes a live tree, and no GitHub credential is
 # needed for the apply step.
 {
+  config,
   inputs,
   lib,
   pkgs,
@@ -35,6 +36,13 @@
   ...
 }: let
   inherit (userConfig) username;
+  # The host user's home; a site path that is not absolute is relative to it.
+  userHome = config.users.users.${username}.home;
+  resolveHome = path:
+    if lib.hasPrefix "/" path
+    then path
+    else "${userHome}/${path}";
+  repoSource = repo: resolveHome repo.source;
   opencodePort = toString siteConfig.agentboxOpencodePort;
   stageRoot = "/var/lib/agentbox-stage";
   # Files dropped from every snapshot. Patterns without a slash match at
@@ -65,13 +73,21 @@
   # Repo entries for the agentbox-stage loop in
   # ./scripts/agentbox-stage.sh, as shell-quoted name=source pairs
   # generated from the single source of truth in lib/site.nix.
+  # The notes (agentboxNotesDir, if set) use the same loop under the
+  # stage name basic-memory-notes.
+  notesStageName = "basic-memory-notes";
+  notesDir = siteConfig.agentboxNotesDir or null;
+  notesEntries = lib.optional (notesDir != null) {
+    name = notesStageName;
+    source = notesDir;
+  };
   repoStages =
     lib.concatMapStringsSep " " (
-      repo: lib.escapeShellArg "${repo.name}=${repo.source}"
+      repo: lib.escapeShellArg "${repo.name}=${repoSource repo}"
     )
-    siteConfig.agentboxRepos;
+    (siteConfig.agentboxRepos ++ notesEntries);
   # Widen the vsock notify socket after the VM starts. The runner creates
-  # it 0700 microvm:kvm, so izaac cannot connect even with the kvm group.
+  # it 0700 microvm:kvm, so the host user cannot connect even with the kvm group.
   vsockPerm = pkgs.writeShellApplication {
     name = "agentbox-vsock-perm";
     runtimeInputs = [pkgs.coreutils];
@@ -83,7 +99,7 @@
   # arms generated from the single source of truth in lib/site.nix.
   repoCases =
     lib.concatMapStrings (repo: ''
-      ${repo.name}) printf %s ${lib.escapeShellArg repo.source} ;;
+      ${repo.name}) printf %s ${lib.escapeShellArg (repoSource repo)} ;;
     '')
     siteConfig.agentboxRepos;
   # The one exclude policy, shared by the staging rsync above, the
@@ -173,7 +189,7 @@
         -o GlobalKnownHostsFile=/dev/null \
         -o HostKeyAlias=agentbox \
         -o IdentitiesOnly=yes \
-        -i /home/${username}/.ssh/id_ed25519 \
+        -i ${userHome}/.ssh/id_ed25519 \
         "vsock-mux/$notify_socket" \
         "$@"
     '';
@@ -303,7 +319,7 @@ in {
   # No rebuild is needed for a PAT rotation.
   # Optional guest opencode provider keys live in the same secrets
   # dir as /var/lib/agentbox-secrets/opencode_env (mode 0400, owned
-  # by izaac): KEY=VALUE lines the guest opencode wrapper sources
+  # by the host user): KEY=VALUE lines the guest opencode wrapper sources
   # from /mnt/secrets/opencode_env when readable. The file is
   # placed by hand, never created by Nix, and no key enters the
   # store. See opencodeWrapper in ./agentbox-guest.nix.
@@ -328,8 +344,8 @@ in {
       "d /var/lib/agentbox-push/reviewed 0700 ${username} users - -"
     ]
     ++ (
-      map (repo: "d ${stageRoot}/${repo.name} 0755 ${username} users - -")
-      siteConfig.agentboxRepos
+      map (entry: "d ${stageRoot}/${entry.name} 0755 ${username} users - -")
+      (siteConfig.agentboxRepos ++ notesEntries)
     );
 
   # Refresh every snapshot from the live trees. Manual refresh after
@@ -357,7 +373,7 @@ in {
     # --delete-excluded alongside --delete, so a file that a later edit
     # to the exclude list newly drops cannot linger in an old snapshot.
     # --safe-links drops out-of-tree absolute symlinks (for example
-    # dashboard-e2e-pw/muster -> /home/izaac/repos/muster) from the
+    # dashboard-e2e-pw/muster -> <home>/repos/muster) from the
     # snapshot, so the guest diff never rejects them as absolute.
     # Body lives in ./scripts/agentbox-stage.sh; @repoStages@ is the
     # shell-quoted name=source list defined above.
