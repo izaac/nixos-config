@@ -1,12 +1,13 @@
 export HOME=/home/agent
-install -d -m 0700 /home/agent/.local/share/opencode
+export XDG_DATA_HOME='@opencodeDataHome@'
+install -d -m 0700 "$XDG_DATA_HOME/opencode"
 if [ -r /mnt/secrets/opencode_auth.json ]; then
-  install -m 0600 /mnt/secrets/opencode_auth.json /home/agent/.local/share/opencode/auth.json
+  install -m 0600 /mnt/secrets/opencode_auth.json "$XDG_DATA_HOME/opencode/auth.json"
   @python3@/bin/python3 - <<'PY'
 import json
 import os
 import sys
-path = "/home/agent/.local/share/opencode/auth.json"
+path = os.path.join(os.environ["XDG_DATA_HOME"], "opencode", "auth.json")
 if not os.path.exists(path):
     sys.exit(0)
 with open(path, encoding="utf-8") as handle:

@@ -195,12 +195,15 @@ host in `/etc/ssh/agentbox_known_hosts` (alias `agentbox`).
 
 ### P2 repo snapshots and patch path
 
-`agentbox-stage.service` (oneshot, runs as the host user, before the VM and its virtiofsd) removes
-each `/var/lib/agentbox-stage/<name>` and rsyncs every `agentboxRepos` entry into it fresh with
-`--safe-links --delete --delete-excluded`. `--safe-links` drops absolute symlinks and links that
-point outside the tree (for example `dashboard-e2e-pw/muster -> <home>/repos/muster`), and the wipe
-first makes sure a link dropped this way cannot survive from an earlier snapshot. The exclude list
-in `agentbox.nix` is the single policy shared by staging, `agentbox-diff` and `agentbox-apply`:
+`agentbox-stage.service` (oneshot, runs as the host user, before the VM and its virtiofsd) rsyncs
+every `agentboxRepos` entry into `/var/lib/agentbox-stage/<name>` in place with
+`--safe-links --delete-before --delete-excluded`. `--safe-links` drops absolute symlinks and links
+that point outside the tree (for example `dashboard-e2e-pw/muster -> <home>/repos/muster`), and
+`--delete` removes a link dropped this way from an earlier snapshot. The top-level directory is
+never removed or replaced, so a restage while the VM runs shows up live in the guest instead of
+leaving a stale empty virtiofs mount; `--delete-before` removes excluded files before any transfer.
+The exclude list in `agentbox.nix` is the single policy shared by staging, `agentbox-diff` and
+`agentbox-apply`:
 
 ```text
 .env  .env.*  *.pem  *.key  *.p12  *.pfx  id_rsa*  id_ed25519*
@@ -296,14 +299,15 @@ The guest `aws` command is a shim that ssh's to `agentbox-aws@10.99.0.1` with th
   `KEY=VALUE` lines become environment variables for opencode. It then unsets
   `AWS_BEARER_TOKEN_BEDROCK` and exports `OPENCODE_CONFIG_CONTENT`, which points the `local-bedrock`
   provider at the host proxy (see [Bedrock](#bedrock-through-the-host-proxy)) and sets the
-  `basic-memory` MCP entry (see [MCP servers](#mcp-servers)). It also exports `OPENCODE_CONFIG`.
+  `basic-memory` MCP entry (see [MCP servers](#mcp-servers)). It also exports `OPENCODE_CONFIG`,
+  which loads the guest-only `modules/agents/guest-agents.md` via `instructions`.
 - `agentbox-opencode-config.service` runs at boot as `agent`, creates `/home/agent/.config/opencode`
   as a real, writable directory (removing an old whole-dir symlink if one is there), and links each
   entry of `/mnt/repos/nixos-config/home/ai-agents/opencode/` into it. opencode can then write its
   own files there, such as `service.json`, while the shared config files stay read-only links into
   the staged snapshot and change only after `agentbox-stage` runs again.
 - `agentbox-opencode-auth.service` copies `/mnt/secrets/opencode_auth.json`, if present, to
-  `/home/agent/.local/share/opencode/auth.json` (0600) at every boot, for providers that use an
+  `/srv/scratch/xdg-data/opencode/auth.json` (0600) at every boot, for providers that use an
   opencode login instead of an env key. It then removes any `amazon-bedrock` or `aws` entry (top
   level or under `provider`/`providers`), so a stored Bedrock credential cannot override the proxy
   settings.
@@ -340,6 +344,8 @@ my-server = {
 - Guest side: the wrapper's `OPENCODE_CONFIG_CONTENT` merges after the shared config and overrides
   only `local-bedrock` (plus the `basic-memory` entry): `baseURL http://10.99.0.1:8765`,
   `auth sigv4`, dummy `accessKeyId`/`secretAccessKey`, region `us-east-1`, no profile.
+- Guest seats: the same inline document pins the `general` and `explore` subagents to
+  `local-bedrock/claude-haiku`, so the guest never needs an outside free model.
 - Network: `agentbox-fw` and nixos-fw accept tcp/8765 from `10.99.0.2` to `10.99.0.1`; the proxy
   binds only `10.99.0.1:8765`. Anything on the guest that reaches it can spend the host user's
   Bedrock access within the allowlist.
@@ -704,8 +710,9 @@ AGENTBOX_REQUIRE=1 opencode-safe      # box or exit 1, never host
   or its local plugins try to write or install inside `agents/` or `plugin/` will fail. Other config
   paths that point at host-only locations do not exist in the guest.
 - New files always come out as mode 0644 in patches; executable bits on new files are lost.
-- `/home/agent` is ephemeral (gh login, opencode state and sessions); only `/srv/scratch` persists
-  across VM restarts.
+- `/home/agent` is ephemeral (gh login, opencode config links); only `/srv/scratch` persists across
+  VM restarts. opencode sessions and auth persist because the wrapper and the serve unit set
+  `XDG_DATA_HOME=/srv/scratch/xdg-data`.
 - No root in the guest. Fixing services or installing tools needs a host rebuild and VM restart.
 - The inbox caps are enforced by `agentbox-diff` (which the guest controls) and by `agentbox-apply`
   in `show` and `check`. Nothing stops a hostile guest from writing large or many files into

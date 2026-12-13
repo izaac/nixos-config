@@ -128,7 +128,7 @@
   # A pre-authenticated auth.json can instead be placed at
   # /var/lib/agentbox-secrets/opencode_auth.json; the
   # agentbox-opencode-auth service copies it to
-  # /home/agent/.local/share/opencode/auth.json on every boot.
+  # $XDG_DATA_HOME/opencode/auth.json (persistent scratch) on every boot.
   # No key is ever put in Nix or the store, and neither file is
   # created here; without them the wrapper just execs opencode.
   #
@@ -226,20 +226,33 @@
     lib.mapAttrs (_: mcpEntry) (
       lib.filterAttrs (_: spec: spec.layer == layer) guestMcpServers
     );
+  # Guest-only agent instructions, loaded through the `instructions`
+  # array so the shared AGENTS.md stays untouched.
+  guestAgentsMd = ./guest-agents.md;
   mcpDefaultConfig = pkgs.writeText "opencode-mcp-default.json" (
-    builtins.toJSON {mcp.servers = mcpLayer "default";}
+    builtins.toJSON {
+      mcp.servers = mcpLayer "default";
+      instructions = ["${guestAgentsMd}"];
+    }
   );
   mcpForcedServers = builtins.toJSON (mcpLayer "forced");
   mcpPackages = lib.concatMap (spec: lib.optional (spec ? package) spec.package) (
     lib.attrValues guestMcpServers
   );
+  # opencode keeps sessions and auth under $XDG_DATA_HOME/opencode. The
+  # default sits in the ephemeral /home/agent, so point it at the
+  # persistent scratch volume. The wrapper, the serve unit and the auth
+  # writer all use this same value.
+  opencodeDataHome = "/srv/scratch/xdg-data";
   opencodeWrapper = pkgs.writeShellApplication {
     name = "opencode";
     # Body lives in ./scripts/opencode-wrapper.sh (no shebang; this
     # wrapper adds it). Placeholders: host address, real binary, the
-    # default-layer MCP config file and the forced-layer MCP entries.
+    # default-layer MCP config file, the forced-layer MCP entries and
+    # the persistent XDG data home.
     text = builtins.readFile (pkgs.replaceVars ./scripts/opencode-wrapper.sh {
       inherit (siteConfig) agentboxHostAddress;
+      inherit opencodeDataHome;
       opencode = "${pkgs.opencode}";
       mcpDefaultConfig = "${mcpDefaultConfig}";
       inherit mcpForcedServers;
@@ -495,6 +508,7 @@ in {
   # The scratch volume mounts root-owned; hand the mountpoint to agent.
   systemd.tmpfiles.rules = [
     "d /srv/scratch 0755 agent users -"
+    "d ${opencodeDataHome} 0755 agent users -"
   ];
 
   # Toolchain for running the dashboard-e2e-pw tests from a scratch
@@ -631,8 +645,9 @@ in {
     script = builtins.readFile ./scripts/agentbox-opencode-config.sh;
   };
 
-  # /home/agent is ephemeral, so a pre-authenticated provider auth.json
-  # is copied from the read-only secrets share on every boot. Missing
+  # opencode data (sessions, auth) lives under opencodeDataHome on the
+  # persistent scratch volume; a pre-authenticated provider auth.json
+  # is copied there from the read-only secrets share on every boot. Missing
   # file is fine: opencode then uses opencode_env or its own login.
   # Auth guard: strip any amazon-bedrock entry (and any aws entry if
   # present) after the copy. A stored Bedrock credential would
@@ -656,6 +671,7 @@ in {
     # its python strip step; @python3@ is substituted below.
     script = builtins.readFile (pkgs.replaceVars ./scripts/agentbox-opencode-auth.sh {
       python3 = "${pkgs.python3}";
+      inherit opencodeDataHome;
     });
   };
 
@@ -684,7 +700,13 @@ in {
       "/mnt/repos/nixos-config"
       "/srv/scratch"
     ];
-    environment.HOME = "/home/agent";
+    environment = {
+      HOME = "/home/agent";
+      XDG_DATA_HOME = opencodeDataHome;
+    };
+    # Subagent shells inherit this PATH; include the system profile so gh
+    # and the other system tools resolve.
+    path = [config.system.path];
     serviceConfig = {
       User = "agent";
       Group = "users";

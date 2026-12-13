@@ -226,18 +226,19 @@
       "model": "local-bedrock/claude-opus",
     },
 
-    // Read-only search: OpenCode Go Muse Ember 1.1 Free. Zero-cost seat,
-    // good for repeated glob/grep patterns.
+    // Read-only search: DeepSeek V4.1 Flash via OpenCode Go (snapshot 1017
+    // per the owner). The agentbox guest overrides this seat to Bedrock Haiku.
     "explore": {
-      "model": "opencode-go/muse-ember-1.1-free",
+      "model": "opencode-go/deepseek-v4.1-flash",
     },
-    // Multi-step worker: Muse Ember 1.1 Free, same pin all day.
+    // Multi-step worker: DeepSeek V4.1 Flash via OpenCode Go, same pin as explore.
+    // The agentbox guest overrides this seat to Bedrock Haiku.
     "general": {
-      "model": "opencode-go/muse-ember-1.1-free",
+      "model": "opencode-go/deepseek-v4.1-flash",
     },
 
     // First-pass reviewer: MiniMax-M3 via OpenCode Go.
-    // Independent model family from the Muse Ember workers and the SubQ primary.
+    // Independent model family from the DeepSeek workers and the SubQ primary.
     // Pin form for opencode.jsonc "agents": "model" is a plain string and any
     // variant rides inside it as a "#variant" suffix. The schema entry for
     // agents ({Config.AgentEncoded}) allows exactly two shapes: that string, or a
@@ -249,7 +250,7 @@
 
     // Single cross-family arbiter and referee seat. Same-model reviewers share
     // the same blind spots, so disputed or expensive claims go to Kimi K3.1 Pro,
-    // independent from the Muse Ember workers, MiniMax reviewer, and SubQ primary.
+    // independent from the DeepSeek workers, MiniMax reviewer, and SubQ primary.
     // Kimi K3.1 Pro via OpenCode Go: long context, strong reasoning.
     // Foul-check ordering: worker -> reviewer -> principal's final reasoning ->
     // arbiter (single pass), never before the reviewer, never twice.

@@ -9,6 +9,7 @@
 # decision (box reachable, unreachable fallback, AGENTBOX_REQUIRE=1)
 # against stubs.
 set -u
+TEST_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Binaries under test: AGENTBOX_APPLY / AGENTBOX_DIFF win, else PATH.
 ROOT="${AGENTBOX_TEST_ROOT:-${TMPDIR:-/tmp}/agentbox-roundtrip}"
 APPLY_BIN="${AGENTBOX_APPLY:-$(command -v agentbox-apply || true)}"
@@ -741,6 +742,68 @@ time.sleep(60)' "$OS_PORT" &
   osafe_run AGENTBOX_REQUIRE=1
   check "safe REQUIRE=1 reachable still uses the box" "$(osafe_count '^agentbox-opencode tunnel=yes one two$' "$OS_LOG")" "1"
   check "safe REQUIRE=1 reachable exit" "$OS_RC" "0"
+fi
+
+# agentbox-stage restages in place: the staged top-level directory (the
+# one the guest virtiofs mount holds open) keeps its inode, removed files
+# disappear, and excluded files never appear. The script template is
+# rendered with sed, as the other cases do; the exclude list here mirrors
+# a representative subset of the policy in agentbox.nix.
+STAGE_SRC="$TEST_DIR/../scripts/agentbox-stage.sh"
+RSYNC_BIN="${AGENTBOX_RSYNC:-$(command -v rsync || true)}"
+if [ ! -r "$STAGE_SRC" ] || [ -z "$RSYNC_BIN" ]; then
+  printf 'SKIP agentbox-stage cases (script or rsync not found)\n'
+else
+  ST="$ROOT/stage"
+  rm -rf "$ST"
+  mkdir -p "$ST/root" "$ST/live/sub" "$ST/live/node_modules"
+  printf '.env\n.env.*\n*.pem\n.git/\nnode_modules/\n' >"$ST/excludes"
+  printf 'keep\n' >"$ST/live/keep.txt"
+  printf 'gone\n' >"$ST/live/gone.txt"
+  printf 'sub\n' >"$ST/live/sub/s.txt"
+  printf 'junk\n' >"$ST/live/node_modules/j.txt"
+  printf 'secret\n' >"$ST/live/.env"
+  printf 'secret\n' >"$ST/live/sub/.env.local"
+  ln -s /etc/hostname "$ST/live/abslink"
+  ln -s keep.txt "$ST/live/rellink"
+  sed -e "s|@repoStages@|'stagerepo=$ST/live'|" \
+    -e "s|@stageRoot@|$ST/root|g" \
+    -e "s|@excludeFile@|$ST/excludes|g" \
+    -e "s|@rsync@/bin/rsync|$RSYNC_BIN|g" \
+    "$STAGE_SRC" >"$ST/stage.sh"
+  mkdir -p "$ST/root/stagerepo"
+  # Stale content from an older snapshot: excluded files and an
+  # out-of-tree symlink must be gone after the first restage.
+  printf 'old secret\n' >"$ST/root/stagerepo/.env"
+  ln -s /etc/hostname "$ST/root/stagerepo/abslink"
+  bash -e "$ST/stage.sh"
+  check "stage first run exit" "$?" "0"
+  inode1="$(stat -c %i "$ST/root/stagerepo")"
+  check "stage copies live file" "$(cat "$ST/root/stagerepo/keep.txt")" "keep"
+  check "stage keeps in-tree symlink" "$([ -L "$ST/root/stagerepo/rellink" ] && echo yes || echo no)" "yes"
+  check "stage drops absolute symlink and its stale copy" "$([ -e "$ST/root/stagerepo/abslink" ] || [ -L "$ST/root/stagerepo/abslink" ] && echo yes || echo no)" "no"
+  check "stage removes stale excluded .env" "$([ -e "$ST/root/stagerepo/.env" ] && echo yes || echo no)" "no"
+  rm "$ST/live/gone.txt"
+  printf 'new\n' >"$ST/live/added.txt"
+  printf 'secret2\n' >"$ST/live/cert.pem"
+  bash -e "$ST/stage.sh"
+  check "stage second run exit" "$?" "0"
+  check "stage top-level directory inode unchanged" "$(stat -c %i "$ST/root/stagerepo")" "$inode1"
+  check "stage removed file disappears" "$([ -e "$ST/root/stagerepo/gone.txt" ] && echo yes || echo no)" "no"
+  check "stage added file appears" "$(cat "$ST/root/stagerepo/added.txt")" "new"
+  check "stage excluded .env stays absent" "$([ -e "$ST/root/stagerepo/.env" ] && echo yes || echo no)" "no"
+  check "stage excluded nested .env.* stays absent" "$([ -e "$ST/root/stagerepo/sub/.env.local" ] && echo yes || echo no)" "no"
+  check "stage excluded pem stays absent" "$([ -e "$ST/root/stagerepo/cert.pem" ] && echo yes || echo no)" "no"
+  check "stage excluded node_modules stays absent" "$([ -e "$ST/root/stagerepo/node_modules" ] && echo yes || echo no)" "no"
+  # A stale excluded file planted in the stage is removed, not kept.
+  printf 'planted\n' >"$ST/root/stagerepo/.env"
+  bash -e "$ST/stage.sh"
+  check "stage third run removes planted excluded file" "$([ -e "$ST/root/stagerepo/.env" ] && echo yes || echo no)" "no"
+  check "stage inode still unchanged after third run" "$(stat -c %i "$ST/root/stagerepo")" "$inode1"
+  # Unsafe names still refused.
+  sed -e "s|'stagerepo=$ST/live'|'../x=$ST/live'|" "$ST/stage.sh" >"$ST/stage-bad.sh"
+  bash -e "$ST/stage-bad.sh" 2>/dev/null
+  check "stage refuses unsafe repo name" "$([ $? -ne 0 ] && echo yes || echo no)" "yes"
 fi
 
 printf 'FAILURES=%s\n' "$failures"
