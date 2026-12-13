@@ -53,11 +53,11 @@
 | Task Type                                             | Seat                  | Why                       |
 | ----------------------------------------------------- | --------------------- | ------------------------- |
 | File reads, syntax questions, bulk distillation       | `hy4-flash`           | Near-zero cost            |
-| Routine search, bulk edits, test runs                 | `muse-ember-1.1-free` | Free general work         |
-| First-pass review of an authored artifact             | `kimi-k3.1-pro`       | Focused artifact checks   |
-| Disputes and the single foul-check                    | `minimax-m3`          | Arbitration only          |
-| Complex architecture, multi-file refactors, debugging | `gemini-4-argon`      | Reasoning power           |
-| Images and PDFs to claim cards                        | `claude-haiku-5-5`    | Vision, not text guessing |
+| Routine search, bulk edits, test runs                 | `deepseek-v4.1-flash` | Cheap general work        |
+| First-pass review of an authored artifact             | `minimax-m3`          | Focused artifact checks   |
+| Disputes and the single foul-check                    | `kimi-k3.1-pro`       | Arbitration only          |
+| Complex architecture, multi-file refactors, debugging | `minimax-m4`          | Reasoning power           |
+| Images and PDFs to claim cards                        | `gpt-5.6-luna`        | Vision, not text guessing |
 
 **Always set the seat deliberately.** Never rely on defaults.
 

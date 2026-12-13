@@ -6,7 +6,7 @@
   `agent` / Model Name.
   - Examples: `bedrock` / Claude Sonnet 5.5, `bedrock-haiku` / Claude Haiku 5.5, `bedrock-opus` /
     Claude Opus 5.5, `general` / DeepSeek V4.1 Flash, `explore` / DeepSeek V4.1 Flash, `reviewer` /
-    Kimi K3.1 Pro, `arbiter` / MiniMax-M3.
+    MiniMax-M3, `arbiter` / Kimi K3.1 Pro.
 - Never leave the executing model implicit in plans, descriptions, or status updates.
 
 ## QA Plans & Issue Investigation Protocol

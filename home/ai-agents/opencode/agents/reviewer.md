@@ -7,8 +7,8 @@ description:
   read-only git inspection (git status, git diff, git log, git show, git blame, etc.). Do not invoke
   it on its own output.
 mode: subagent
-# OpenCode Go Kimi K3.1 Pro (dedicated independent-family reviewer)
-model: opencode-go/kimi-k3.1-pro
+# OpenCode Go MiniMax-M3 (matches agents.reviewer in opencode.jsonc)
+model: opencode-go/minimax-m3
 permissions:
   - action: edit
     resource: '*'

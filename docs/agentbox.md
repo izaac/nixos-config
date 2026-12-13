@@ -61,22 +61,8 @@ The script bodies live in `modules/agents/scripts/` and the Nix modules read the
 `builtins.readFile`, through `pkgs.replaceVars` where Nix values (store paths, ports, the exclude
 list, repo cases, caps) are substituted as `@name@` tokens.
 
-| Script                        | Used by                                                         |
-| ----------------------------- | --------------------------------------------------------------- |
-| `agentbox-apply.sh`           | host `agentbox-apply`                                           |
-| `agentbox-stage.sh`           | host `agentbox-stage.service`                                   |
-| `agentbox-vsock-perm.sh`      | `ExecStartPost` of `microvm@agentbox`, widens the notify socket |
-| `agentbox-server-password.sh` | host `agentbox-server-password.service`                         |
-| `agentbox-serve.sh`           | host `agentbox-serve` tunnel                                    |
-| `agentbox-opencode.sh`        | host `agentbox-opencode` client                                 |
-| `agentbox-or-host.sh`         | host `opencode-safe` launcher (box first, host fallback)        |
-| `agentbox-aws-broker.py`      | host forced-command broker (`agentbox-aws.nix`)                 |
-| `agentbox-diff.sh`            | guest `agentbox-diff`                                           |
-| `agentbox-gh.sh`              | guest `agentbox-gh.service`                                     |
-| `agentbox-opencode-config.sh` | guest `agentbox-opencode-config.service`                        |
-| `agentbox-opencode-auth.sh`   | guest `agentbox-opencode-auth.service`                          |
-| `agentbox-opencode-serve.sh`  | guest `agentbox-opencode-serve.service`                         |
-| `opencode-wrapper.sh`         | guest `opencode` wrapper                                        |
+Most scripts are named after the unit or command they back (`agentbox-apply.sh` is `agentbox-apply`,
+`agentbox-opencode-serve.sh` is the guest `agentbox-opencode-serve.service`).
 
 ## Threat model
 
@@ -106,7 +92,7 @@ uid 1000, the same uid as `agent`. Treat every file placed there as exposed. See
 ninja (host)                                          agentbox (guest, cloud-hypervisor)
 -----------------------------------------------       ------------------------------------------
 live repos (lib/site.nix agentboxRepos)
-   | agentbox-stage.service (wipe, rsync
+   | agentbox-stage.service (in-place rsync
    | --safe-links, User=<user>, shared excludes)
    v
 /var/lib/agentbox-stage/<name>  --virtiofs ro-->      /mnt/repos/<name>   (sanitized snapshot)
@@ -195,18 +181,16 @@ host in `/etc/ssh/agentbox_known_hosts` (alias `agentbox`).
 
 ### P2 repo snapshots and patch path
 
-`agentbox-stage.service` (oneshot, runs as the host user, before the VM and its virtiofsd) rsyncs
-every `agentboxRepos` entry into `/var/lib/agentbox-stage/<name>` in place with
-`--safe-links --delete-before --delete-excluded`. `--safe-links` drops absolute symlinks and links
-that point outside the tree (for example `dashboard-e2e-pw/muster -> <home>/repos/muster`), and
-`--delete` removes a link dropped this way from an earlier snapshot. The top-level directory is
-never removed or replaced, so a restage while the VM runs shows up live in the guest instead of
-leaving a stale empty virtiofs mount; `--delete-before` removes excluded files before any transfer.
-The exclude list in `agentbox.nix` is the single policy shared by staging, `agentbox-diff` and
-`agentbox-apply`:
+`agentbox-stage.service` (oneshot, runs as the host user, before the VM) rsyncs every
+`agentboxRepos` entry into `/var/lib/agentbox-stage/<name>` in place with
+`--safe-links --delete-before --delete-excluded`. Absolute symlinks and links that point outside the
+tree are dropped, stale copies included. The top-level directory is never replaced, so a restage
+while the VM runs shows up live in the guest. For a git checkout, untracked files that git ignores
+are not staged either; if git cannot list them, the stage fails. The exclude list in `agentbox.nix`
+is the single policy shared by staging, `agentbox-diff` and `agentbox-apply`:
 
 ```text
-.env  .env.*  *.pem  *.key  *.p12  *.pfx  id_rsa*  id_ed25519*  id_ecdsa*  id_dsa*
+.env  .env.*  .envrc  settings.local.json  *.pem  *.key  *.p12  *.pfx  id_rsa*  id_ed25519*  id_ecdsa*  id_dsa*
 .npmrc  .netrc  .pgpass  .pypirc  .git-credentials  .vault-token  *.kdbx  *.jks  *.keystore
 *.tfvars  *.tfstate  *.tfstate.*  *.token  *.kubeconfig  kubeconfig  kubeconfig.yaml  kubeconfig.yml
 credentials  credentials.json  credentials.yaml  credentials.yml
@@ -237,15 +221,17 @@ On the host, `agentbox-apply`:
 - `show <id>` prints `meta.json`, `request_sha256=<digest>`, the exact
   `agentbox-apply check <id> --sha256 <digest>` command to run next, `patch_sha256` and the patch;
   `request_sha256` is a length-prefixed sha256 over `meta.json` then `changes.patch`, so a change to
-  either file (including `meta.repo`) changes it;
+  either file (including `meta.repo`) changes it; `show` and `list` print guest text with control,
+  bidi and invalid bytes escaped (`\xNN`, `\uNNNN`), while digests cover the raw files;
 - `check <id> --sha256 <digest>` requires the digest, verifies it against the bytes it just copied,
-  validates paths (no absolute paths, `..`, `.git`, `.github`, `secrets`, `.env*`, excluded names,
-  binaries or symlinks) and runs `git apply --check`; on success it stores the reviewed copy under
-  `/var/lib/agentbox-push/reviewed/<id>/` (`meta.json`, `changes.patch`, `request.sha256`; dir 0700,
-  files 0600); a mismatch or failed validation clears any earlier reviewed copy;
+  validates the patch (refusals below) and runs `git apply --check`; on success it stores the
+  reviewed copy under `/var/lib/agentbox-push/reviewed/<id>/` (`meta.json`, `changes.patch`,
+  `request.sha256`; dir 0700, files 0600); a mismatch or failed validation clears any earlier
+  reviewed copy;
 - `apply <id>` uses only the reviewed copy, re-verifies its digest, validates it again against the
-  current target files and applies it to the working tree; it never re-reads the inbox for that id,
-  so anything swapped into `pending/` after `check` is ignored;
+  current target files and applies it to the working tree (an extra `--yes` is accepted and
+  ignored); it never re-reads the inbox for that id, so anything swapped into `pending/` after
+  `check` is ignored;
 - before `git apply`, `apply` copies the exact bytes to `applied/.staging.<id>`, then renames it to
   `applied/<id>` on success; if archiving fails after the patch landed, the error names the staging
   dir, and a leftover staging dir blocks a later apply of that id until removed;
@@ -254,7 +240,13 @@ On the host, `agentbox-apply`:
 - a successful apply or any reject removes the reviewed copy;
 - refuses `show` and `check` while more than 20 request dirs are pending (`list` and `reject` still
   work, to clean up; `apply` reads only the reviewed copy and skips this cap);
-- never stages, commits or pushes, and only ever applies one explicit id.
+- never stages, commits or pushes, and only ever applies one explicit id; usage errors exit 2.
+
+`check` and `apply` refuse a patch with any of: control bytes; absolute, `..`, quoted, non-ASCII or
+whitespace paths; `.git`, `.github`, `secrets`, `.env*` or excluded names; hook dirs (`.husky`,
+`git-hooks`, `.githooks`) or paths under an in-repo `core.hooksPath` (unreadable git config also
+refuses); binaries and symlinks; any file mode other than 100644 (exec bits, mode changes). The path
+rules run again on the `git apply --numstat` paths, renames included.
 
 ### P3 GitHub issues
 
@@ -348,8 +340,10 @@ my-server = {
 - Guest side: the wrapper's `OPENCODE_CONFIG_CONTENT` merges after the shared config and overrides
   only `local-bedrock` (plus the `basic-memory` entry): `baseURL http://10.99.0.1:8765`,
   `auth sigv4`, dummy `accessKeyId`/`secretAccessKey`, region `us-east-1`, no profile.
-- Guest seats: the same inline document pins the `general` and `explore` subagents to
-  `local-bedrock/claude-haiku`, so the guest never needs an outside free model.
+- Guest seats: the same inline document sets the `build` agent's system prompt (plain English, work
+  inline, never push, host changes only through `agentbox-diff`) and pins the `general` and
+  `explore` subagents to `local-bedrock/claude-haiku`, so the guest never needs an outside free
+  model.
 - Network: `agentbox-fw` and nixos-fw accept tcp/8765 from `10.99.0.2` to `10.99.0.1`; the proxy
   binds only `10.99.0.1:8765`. Anything on the guest that reaches it can spend the host user's
   Bedrock access within the allowlist.
@@ -399,9 +393,10 @@ opencode
 share source under `/var/lib/agentbox-`, repo and secrets shares read-only, `agentbox-drop` the only
 writable share, no AWS credential variables in `environment.variables`, and vsock ssh enabled with a
 cid. These catch config drift only. The offline round trip (`just agentbox-test`) builds both
-scripts from the flake and runs `modules/agents/tests/agentbox-roundtrip.sh` against a temp tree:
-symlink attacks, the required digest, swaps after `check`, re-check, replay, excluded paths and
-in-tree symlinks.
+scripts from the flake and runs `modules/agents/tests/agentbox-roundtrip.sh` against a temp tree.
+Among other cases it covers symlink attacks, the required digest, swaps after `check`, re-check,
+replay, excluded and hook paths, modes, control bytes, in-place staging with git-ignored files, and
+the `opencode-safe` launch decision.
 
 ## Daily use
 
