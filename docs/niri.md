@@ -86,6 +86,7 @@ stays where you left it.
 | `Mod+Shift+S` | Audio sink picker (fuzzel)            |
 | `Mod+Q`       | Close window                          |
 | `Mod+Shift+E` | Quit niri (with confirmation)         |
+| `Mod+Escape`  | Toggle remote client's keyboard grab  |
 
 ashell exposes no "toggle panel" IPC, so the control center and the notification centre have no
 keybind: click the **Settings** and **Notifications** modules in the bar instead. This replaces the
@@ -174,6 +175,24 @@ ashell 0.12.1, now from `nixos-26.11` stable, fixed the five-second retry loop b
 | `Mod+Shift+1…9`          | Move column to workspace 1–9       |
 | `Mod+Page Up/Down`       | Focus workspace up / down          |
 | `Mod+Shift+Page Up/Down` | Move column to workspace down / up |
+
+### Remote desktop & keyboard inhibit
+
+Wayland clients such as RustDesk (or a VM viewer) can request the keyboard-shortcuts-inhibit
+protocol while focused. niri then forwards every `Mod` chord to the client, which is what the remote
+side wants but traps the keyboard in that pane. `home/niri.nix` marks a small set of binds with
+`allow-inhibiting = false` so they always reach niri:
+
+| Keys                           | Action                                                                  |
+| ------------------------------ | ----------------------------------------------------------------------- |
+| `Mod+Escape`                   | Toggle the client's keyboard grab (`toggle-keyboard-shortcuts-inhibit`) |
+| `Mod+←/→/↑/↓` or `Mod+H/J/K/L` | Focus column / window                                                   |
+| `Mod+1…9`, `Mod+Page Up/Down`  | Focus workspace                                                         |
+
+Everything else, including the `Mod+Shift+*` moves and the app launchers, is still forwarded to the
+remote client while it holds the inhibit. If you would rather hand `Mod` over entirely, the
+alternative is changing niri's `mod-key` in the `input` block, at the cost of every other `Mod`
+bind.
 
 ### Layout
 
