@@ -75,6 +75,7 @@ in {
     libpulseaudio
     ddcutil
     sbctl
+    rustdesk-flutter
     (lib.hiPrio uutils-coreutils-noprefix)
     (lib.hiPrio uutils-findutils)
     (lib.hiPrio uutils-hostname)
