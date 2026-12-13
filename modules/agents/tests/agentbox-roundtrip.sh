@@ -1088,5 +1088,61 @@ else
   fi
 fi
 
+# agentbox skill in the guest: the real config link script (paths rewritten
+# into a temp tree) must carry the repo skills dir through, and the real
+# wrapper (placeholders rendered, opencode replaced by a stub that prints
+# the inline config) must deny the skill by default and drop the deny with
+# AGENTBOX_ENABLE_SKILL=1, set in the environment or in opencode_env.
+OC_SRC_DIR="$TEST_DIR/../../../home/ai-agents/opencode"
+CFG_SRC="$TEST_DIR/../scripts/agentbox-opencode-config.sh"
+WRAP_SRC="$TEST_DIR/../scripts/opencode-wrapper.sh"
+if [ ! -r "$CFG_SRC" ] || [ ! -r "$WRAP_SRC" ]; then
+  printf 'SKIP agentbox skill cases (scripts not found)\n'
+else
+  OC="$ROOT/skillcase"
+  rm -rf "$OC"
+  mkdir -p "$OC/home" "$OC/stub/bin"
+  OC_REAL="$(cd "$OC_SRC_DIR" && pwd)"
+  check "skill source exists" "$([ -r "$OC_REAL/skills/agentbox/SKILL.md" ] && echo yes || echo no)" "yes"
+  check "skill source names itself agentbox" "$(grep -c '^name: agentbox$' "$OC_REAL/skills/agentbox/SKILL.md" || true)" "1"
+  check "skill source has a description" "$(grep -c '^description:' "$OC_REAL/skills/agentbox/SKILL.md" || true)" "1"
+  check "skill description carries the trigger words" "$(grep -c 'agentbox workflow' "$OC_REAL/skills/agentbox/SKILL.md" || true)" "1"
+  sed -e "s|/mnt/repos/nixos-config/home/ai-agents/opencode|$OC_REAL|g" \
+    -e "s|/home/agent|$OC/home|g" \
+    "$CFG_SRC" >"$OC/config.sh"
+  bash -e "$OC/config.sh"
+  check "guest config link step exit" "$?" "0"
+  check "skill survives the guest link step" "$(grep -c '^name: agentbox$' "$OC/home/.config/opencode/skills/agentbox/SKILL.md" 2>/dev/null || true)" "1"
+  printf '#!/bin/sh\nprintf "%%s" "$OPENCODE_CONFIG_CONTENT"\n' >"$OC/stub/bin/opencode"
+  chmod +x "$OC/stub/bin/opencode"
+  printf '{"mcp":{}}\n' >"$OC/mcp.json"
+  sed -e "s|@opencode@|$OC/stub|g" \
+    -e "s|@agentboxHostAddress@|10.99.0.1|g" \
+    -e "s|@opencodeDataHome@|$OC/data|g" \
+    -e "s|@mcpDefaultConfig@|$OC/mcp.json|g" \
+    -e "s|@mcpForcedServers@|{}|g" \
+    -e "s|/mnt/secrets/opencode_env|$OC/opencode_env|g" \
+    "$WRAP_SRC" >"$OC/wrapper.sh"
+  skill_rule='.permissions // [] | map(select(.action == "skill" and .resource == "agentbox" and .effect == "deny")) | length'
+  default_cfg="$(env -u AGENTBOX_ENABLE_SKILL bash "$OC/wrapper.sh")"
+  enabled_cfg="$(AGENTBOX_ENABLE_SKILL=1 bash "$OC/wrapper.sh")"
+  other_cfg="$(AGENTBOX_ENABLE_SKILL=0 bash "$OC/wrapper.sh")"
+  printf 'AGENTBOX_ENABLE_SKILL=1\n' >"$OC/opencode_env"
+  envfile_cfg="$(env -u AGENTBOX_ENABLE_SKILL bash "$OC/wrapper.sh")"
+  rm -f "$OC/opencode_env"
+  if command -v jq >/dev/null 2>&1; then
+    check "wrapper config is valid json by default" "$(printf '%s' "$default_cfg" | jq -e . >/dev/null 2>&1 && echo yes || echo no)" "yes"
+    check "skill denied by default" "$(printf '%s' "$default_cfg" | jq "$skill_rule")" "1"
+    check "default config keeps the provider override" "$(printf '%s' "$default_cfg" | jq -r '.providers["local-bedrock"].settings.baseURL')" "http://10.99.0.1:8765"
+    check "other switch values stay denied" "$(printf '%s' "$other_cfg" | jq "$skill_rule")" "1"
+    check "wrapper config is valid json when enabled" "$(printf '%s' "$enabled_cfg" | jq -e . >/dev/null 2>&1 && echo yes || echo no)" "yes"
+    check "activation switch removes the deny" "$(printf '%s' "$enabled_cfg" | jq "$skill_rule")" "0"
+    check "enabled config keeps the provider override" "$(printf '%s' "$enabled_cfg" | jq -r '.providers["local-bedrock"].settings.baseURL')" "http://10.99.0.1:8765"
+    check "opencode_env line removes the deny" "$(printf '%s' "$envfile_cfg" | jq "$skill_rule")" "0"
+  else
+    printf 'SKIP agentbox skill deny cases (jq not found)\n'
+  fi
+fi
+
 printf 'FAILURES=%s\n' "$failures"
 [ "$failures" -eq 0 ]

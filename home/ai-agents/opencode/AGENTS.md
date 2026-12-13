@@ -42,6 +42,7 @@ and worker:
   for a manual decision.
 - Run one shell command per call, never chained with `&&` or `;`; large command output goes to a
   file under /tmp/opencode and is read back, never hand-copied into chat.
+- Agentbox tasks: load the agentbox skill first; do not grep the repo for the workflow.
 
 ## Git
 

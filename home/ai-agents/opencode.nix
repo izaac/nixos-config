@@ -34,6 +34,9 @@ in {
     "opencode/agents/reviewer.md" = liveLink "agents/reviewer.md";
     "opencode/agents/evidence-vision.md" = liveLink "agents/evidence-vision.md";
     "opencode/agents/architect.md" = liveLink "agents/architect.md";
+    # Repo-owned skills (agentbox). The agentbox guest links the same dir
+    # from its snapshot and denies the skill by default (opencode-wrapper.sh).
+    "opencode/skills" = liveLink "skills";
     # V2 loads local plugin directories via their index.ts entrypoint; each of
     # these directories holds its plugin in that file, no separate impl module.
     # Retry-hook fallback chain between the Go seats.
