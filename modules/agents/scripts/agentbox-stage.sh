@@ -1,3 +1,6 @@
+filter_file="$(mktemp)"
+ignored_file="$(mktemp)"
+trap 'rm -f "$filter_file" "$ignored_file"' EXIT
 for repo_entry in @repoStages@; do
   repo_name="${repo_entry%%=*}"
   repo_source="${repo_entry#*=}"
@@ -26,6 +29,24 @@ for repo_entry in @repoStages@; do
   # in place, so drop absolute and upward links here (the rsync below
   # recreates the safe in-tree ones). Files and directories are untouched.
   find "$stage_dir" -type l \( -lname '/*' -o -lname '*..*' \) -delete
+  # The shared exclude list, NUL-delimited, is the base filter. For a git
+  # checkout the untracked-but-ignored paths are appended as anchored
+  # excludes, so ignored files (local config, devenv.nix, .claude local
+  # settings) are never staged and --delete-excluded drops stale copies.
+  # --files-from would not work here: rsync does no deletion with it.
+  tr '\n' '\0' <@excludeFile@ >"$filter_file"
+  if [[ -e "${repo_source:?}/.git" ]]; then
+    # Fail closed: without the ignored list, ignored files would be staged.
+    if ! @git@/bin/git -c "safe.directory=$repo_source" -C "$repo_source" \
+      ls-files -z --others --ignored --exclude-standard --directory >"$ignored_file"; then
+      printf "agentbox-stage: cannot list ignored files for repo: '%s'\n" "$repo_name" >&2
+      exit 1
+    fi
+    if ! sed -z 's/[][*?\\]/\\&/g; s|^|/|' <"$ignored_file" >>"$filter_file"; then
+      printf "agentbox-stage: cannot build ignore filter for repo: '%s'\n" "$repo_name" >&2
+      exit 1
+    fi
+  fi
   # --delete-before with --delete-excluded removes every file that is
   # excluded or gone from the source before anything is transferred, so
   # the guest never sees excluded content (for example a stale .env from an
@@ -33,6 +54,6 @@ for repo_entry in @repoStages@; do
   # out-of-tree symlinks from the file list, so --delete also removes any
   # copy left from an earlier snapshot.
   @rsync@/bin/rsync -a --safe-links --delete-before --delete-excluded \
-    --exclude-from=@excludeFile@ \
+    --from0 --exclude-from="$filter_file" \
     "${repo_source:?}"/ "$stage_dir"/
 done

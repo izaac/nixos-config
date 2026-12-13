@@ -5,3 +5,5 @@
   Never try to push.
 - Repo rules are in that repo's AGENTS.md; read it in the scratch copy.
 - /srv/scratch persists across restarts; /home/agent does not.
+- Reply in plain English. Ignore the global caveman chat rule; it applies to the host user chat
+  only.

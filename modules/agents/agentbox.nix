@@ -50,12 +50,49 @@
   excludes = [
     ".env"
     ".env.*"
+    ".envrc"
+    "settings.local.json"
     "*.pem"
     "*.key"
     "*.p12"
     "*.pfx"
     "id_rsa*"
     "id_ed25519*"
+    # Common credential files and dirs, name-only so the guest diff and the
+    # apply validator match them too. Kept narrow where a broad glob would
+    # drop tracked sources (kubeconfig-list.po.ts, credentials.vue, secrets.md).
+    ".npmrc"
+    ".netrc"
+    ".pgpass"
+    ".pypirc"
+    ".git-credentials"
+    ".vault-token"
+    "id_ecdsa*"
+    "id_dsa*"
+    "*.kdbx"
+    "*.jks"
+    "*.keystore"
+    "*.tfvars"
+    "*.tfstate"
+    "*.tfstate.*"
+    "*.token"
+    "*.kubeconfig"
+    "kubeconfig"
+    "kubeconfig.yaml"
+    "kubeconfig.yml"
+    "credentials"
+    "credentials.json"
+    "credentials.yaml"
+    "credentials.yml"
+    "secrets.json"
+    "secrets.yaml"
+    "secrets.yml"
+    "secrets.env"
+    ".kube/"
+    ".docker/"
+    ".terraform/"
+    ".ssh/"
+    ".gnupg/"
     ".git/"
     ".direnv/"
     ".devenv/"
@@ -381,6 +418,7 @@ in {
       inherit repoStages stageRoot;
       excludeFile = "${excludeFile}";
       rsync = "${pkgs.rsync}";
+      git = "${pkgs.git}";
     });
   };
 

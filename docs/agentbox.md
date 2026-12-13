@@ -206,8 +206,12 @@ The exclude list in `agentbox.nix` is the single policy shared by staging, `agen
 `agentbox-apply`:
 
 ```text
-.env  .env.*  *.pem  *.key  *.p12  *.pfx  id_rsa*  id_ed25519*
-.git/  .direnv/  .devenv/  .aws/  node_modules/  .auth/  test-results/  playwright-report/
+.env  .env.*  *.pem  *.key  *.p12  *.pfx  id_rsa*  id_ed25519*  id_ecdsa*  id_dsa*
+.npmrc  .netrc  .pgpass  .pypirc  .git-credentials  .vault-token  *.kdbx  *.jks  *.keystore
+*.tfvars  *.tfstate  *.tfstate.*  *.token  *.kubeconfig  kubeconfig  kubeconfig.yaml  kubeconfig.yml
+credentials  credentials.json  credentials.yaml  credentials.yml
+secrets.json  secrets.yaml  secrets.yml  secrets.env
+.git/  .direnv/  .devenv/  .aws/  .kube/  .docker/  .terraform/  .ssh/  .gnupg/  node_modules/  .auth/  test-results/  playwright-report/
 result  result-*
 ```
 
@@ -220,7 +224,7 @@ at `/srv/scratch/<repo>` (using `diff -ruN --no-dereference`) and writes
 
 - any symlink that is added, removed or retargeted, including absolute and escaping ones; a symlink
   that is identical in the snapshot and the edited copy passes and adds nothing to the patch;
-- special files, mode changes and binary changes;
+- special files, mode changes and binary changes (`agentbox-apply check` also refuses them);
 - path names with whitespace, quotes, backslashes, control or non-ASCII characters;
 - requests over 10 MiB (`meta.json` plus `changes.patch`).
 

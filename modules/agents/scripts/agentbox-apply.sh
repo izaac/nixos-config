@@ -342,22 +342,56 @@ duplicate_guard() {
   return 0
 }
 
+# Prints the in-repo path prefix of core.hooksPath (empty if unset or
+# outside the repo). Fails closed when git cannot read the setting.
+hooks_prefix() {
+  local repo_dir="$1"
+  local hooks_cfg="" cfg_rc=0
+  hooks_cfg="$(git -C "$repo_dir" config --get core.hooksPath)" || cfg_rc=$?
+  if [[ $cfg_rc -gt 1 ]]; then
+    printf "cannot read core.hooksPath for %s\n" "$repo_dir"
+    return 1
+  fi
+  [[ -n "$hooks_cfg" ]] || return 0
+  python3 - "$repo_dir" "$hooks_cfg" <<'PY'
+import os
+import sys
+repo = os.path.realpath(sys.argv[1])
+hooks = os.path.expanduser(sys.argv[2])
+if not os.path.isabs(hooks):
+    hooks = os.path.join(repo, hooks)
+rel = os.path.relpath(os.path.realpath(hooks), repo)
+if rel == ".." or rel.startswith("../"):
+    sys.exit(0)
+sys.stdout.write(rel)
+PY
+}
+
 validate_patch() {
   local patch_path="$1"
-  python3 - "$patch_path" <<'PY'
+  local hooks_rel="$2"
+  python3 - "$patch_path" "$hooks_rel" <<'PY'
 import fnmatch
+import re
 import sys
 patch_path = sys.argv[1]
+hooks_rel = sys.argv[2]
 exclude_pats = [@validatorPats@]
 forbid = {".git", ".github", "secrets"}
+# Directories whose contents run on the host at commit time.
+hook_dirs = {".husky", "git-hooks", ".githooks"}
 def fail(message):
     print(message)
     sys.exit(1)
 try:
-    with open(patch_path, encoding="utf-8", errors="surrogateescape") as handle:
-        lines = handle.read().splitlines()
+    with open(patch_path, "rb") as handle:
+        raw_bytes = handle.read()
 except OSError as exc:
     fail(f"cannot read patch: {exc}")
+bad = re.search(rb"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", raw_bytes)
+if bad:
+    fail(f"control byte 0x{bad.group()[0]:02x} at offset {bad.start()} in patch")
+lines = raw_bytes.decode("utf-8", "surrogateescape").splitlines()
 found = []
 def check(raw):
     raw = raw.strip()
@@ -388,9 +422,17 @@ def check(raw):
             fail(f"forbidden path in patch: {raw}")
         if part.startswith(".env"):
             fail(f"forbidden path in patch: {raw}")
+        if part in hook_dirs:
+            fail(f"git hook path in patch: {raw}")
         if any(fnmatch.fnmatchcase(part, pat) for pat in exclude_pats):
             fail(f"excluded path in patch: {raw}")
+    if hooks_rel:
+        hook_parts = [] if hooks_rel == "." else hooks_rel.split("/")
+        if parts[: len(hook_parts)] == hook_parts:
+            fail(f"core.hooksPath path in patch: {raw}")
     found.append(path)
+mode_line = re.compile(r"^(?:(?:new|deleted) file mode|old mode|new mode) (\S+)$")
+index_line = re.compile(r"^index \S+\.\.\S+ (\S+)$")
 index = 0
 while index < len(lines):
     line = lines[index]
@@ -398,6 +440,11 @@ while index < len(lines):
         fail("binary patch not supported")
     if "mode" in line and line.rstrip().endswith("120000"):
         fail("symlink patch not supported")
+    if line.startswith(("old mode ", "new mode ")):
+        fail(f"mode change not supported: {line!r}")
+    mode_match = mode_line.match(line) or index_line.match(line)
+    if mode_match and mode_match.group(1) != "100644":
+        fail(f"forbidden file mode in patch: {mode_match.group(1)!r}")
     if line.startswith("diff --git "):
         fields = line.split()
         if len(fields) != 4:
@@ -419,14 +466,17 @@ PY
 validate_numstat() {
   local repo_dir="$1"
   local patch_path="$2"
-  python3 - "$repo_dir" "$patch_path" <<'PY'
+  local hooks_rel="$3"
+  python3 - "$repo_dir" "$patch_path" "$hooks_rel" <<'PY'
 import fnmatch
 import subprocess
 import sys
 repo_dir = sys.argv[1]
 patch_path = sys.argv[2]
+hooks_rel = sys.argv[3]
 exclude_pats = [@validatorPats@]
 forbid = {".git", ".github", "secrets"}
+hook_dirs = {".husky", "git-hooks", ".githooks"}
 def fail(message):
     print(message)
     sys.exit(1)
@@ -458,8 +508,14 @@ def check(path):
             fail(f"forbidden path in patch: {path}")
         if part.startswith(".env"):
             fail(f"forbidden path in patch: {path}")
+        if part in hook_dirs:
+            fail(f"git hook path in patch: {path}")
         if any(fnmatch.fnmatchcase(part, pat) for pat in exclude_pats):
             fail(f"excluded path in patch: {path}")
+    if hooks_rel:
+        hook_parts = [] if hooks_rel == "." else hooks_rel.split("/")
+        if parts[: len(hook_parts)] == hook_parts:
+            fail(f"core.hooksPath path in patch: {path}")
 for line in text.splitlines():
     if line == "":
         continue
@@ -514,12 +570,16 @@ load_snapshot_meta() {
 }
 
 run_checks() {
-  local reason
-  if ! reason="$(validate_patch "$cur_patch" 2>&1)"; then
+  local reason hooks_rel
+  if ! hooks_rel="$(hooks_prefix "$cur_repo_dir" 2>&1)"; then
+    fail_reason="$hooks_rel"
+    return 1
+  fi
+  if ! reason="$(validate_patch "$cur_patch" "$hooks_rel" 2>&1)"; then
     fail_reason="$reason"
     return 1
   fi
-  if ! reason="$(validate_numstat "$cur_repo_dir" "$cur_patch" 2>&1)"; then
+  if ! reason="$(validate_numstat "$cur_repo_dir" "$cur_patch" "$hooks_rel" 2>&1)"; then
     fail_reason="$reason"
     return 1
   fi
@@ -539,6 +599,34 @@ remove_inbox_entry() {
   fi
 }
 
+# Display-only filter for guest-controlled bytes: renders C0, DEL, C1,
+# invalid UTF-8 and bidi controls as \xNN / \uNNNN, keeps tab and newline.
+# Digests are always taken over the real files, never over this output.
+escape_text() {
+  python3 - "$@" <<'PY'
+import sys
+if sys.argv[1] == "-f":
+    with open(sys.argv[2], "rb") as handle:
+        data = handle.read()
+else:
+    data = sys.argv[2].encode("utf-8", "surrogateescape")
+out = []
+for ch in data.decode("utf-8", "surrogateescape"):
+    code = ord(ch)
+    if ch in "\t\n":
+        out.append(ch)
+    elif code < 32 or code == 127 or 0x80 <= code <= 0x9F:
+        out.append(f"\\x{code:02x}")
+    elif 0xDC80 <= code <= 0xDCFF:
+        out.append(f"\\x{code - 0xDC00:02x}")
+    elif code in (0x200E, 0x200F) or 0x202A <= code <= 0x202E or 0x2066 <= code <= 0x2069:
+        out.append(f"\\u{code:04x}")
+    else:
+        out.append(ch)
+sys.stdout.write("".join(out))
+PY
+}
+
 do_list() {
   local found=0
   local dir_entry req_id field value meta_dest
@@ -550,7 +638,7 @@ do_list() {
   for dir_entry in "$inbox_dir"/*; do
     req_id="$(basename -- "$dir_entry")"
     found=1
-    printf "%s" "$req_id"
+    printf "%s" "$(escape_text -s "$req_id" | tr '\n' ' ')"
     meta_dest="$snap_dir/$req_id.meta.json"
     value=""
     if [[ -d "$dir_entry" && ! -L "$dir_entry" ]] && snapshot_copy meta "$dir_entry" "$meta_dest" 2>/dev/null; then
@@ -559,7 +647,7 @@ do_list() {
         value="${value//$'\t'/ }"
         value="${value//$'\n'/ }"
         value="${value//$'\r'/ }"
-        printf "\t%s" "$value"
+        printf "\t%s" "$(escape_text -s "$value")"
       done
     else
       printf "\t\t\t(unreadable meta.json)"
@@ -582,14 +670,14 @@ do_show() {
     exit 1
   fi
   printf "==> meta.json (snapshot of pending/%s) ==>\n" "$req_id"
-  cat -- "$cur_meta"
+  escape_text -f "$cur_meta"
   local shown_sha
   shown_sha="$(request_sha256 "$cur_meta" "$cur_patch")"
   printf "request_sha256=%s\n" "$shown_sha"
   printf "agentbox-apply check %s --sha256 %s\n" "$req_id" "$shown_sha"
   printf "patch_sha256=%s\n" "$(patch_sha256 "$cur_patch")"
   printf "==> changes.patch (snapshot of pending/%s) ==>\n" "$req_id"
-  cat -- "$cur_patch"
+  escape_text -f "$cur_patch"
 }
 
 do_check() {

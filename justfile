@@ -132,7 +132,11 @@ agentbox-test:
         diff_out="$(nix-store --realise "$diff_drv" 2>/dev/null)"
         safe_out="$(nix-store --realise "$safe_drv" 2>/dev/null)"
         rsync_out="$(nix build --no-link --print-out-paths .#nixosConfigurations.ninja.pkgs.rsync 2>/dev/null)"
-        AGENTBOX_RSYNC="$rsync_out/bin/rsync" AGENTBOX_APPLY="$apply_out/bin/agentbox-apply" AGENTBOX_DIFF="$diff_out/bin/agentbox-diff" AGENTBOX_OR_HOST="$safe_out/bin/opencode-safe" bash modules/agents/tests/agentbox-roundtrip.sh
+        # Render the real exclude list by finding it in the stage service script
+        stage_script="$(nix eval --raw .#nixosConfigurations.ninja.config.systemd.services.agentbox-stage.script)"
+        excl_path="$(printf '%s' "$stage_script" | grep -o '/nix/store/[^ <>"]*agentbox-stage-excludes' | head -n1)"
+        excl_out="$(nix-store --realise "$excl_path" 2>/dev/null)"
+        AGENTBOX_EXCLUDES="$excl_out" AGENTBOX_RSYNC="$rsync_out/bin/rsync" AGENTBOX_APPLY="$apply_out/bin/agentbox-apply" AGENTBOX_DIFF="$diff_out/bin/agentbox-diff" AGENTBOX_OR_HOST="$safe_out/bin/opencode-safe" bash modules/agents/tests/agentbox-roundtrip.sh
 
 # Verify NOPASSWD sudo set: inert tools + locked wrappers only, no dangerous commands
 validate-sudo:

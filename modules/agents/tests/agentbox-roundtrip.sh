@@ -407,6 +407,48 @@ check "excluded file not created" "$([ -e "$ROOT/repo/node_modules/junk.txt" ] &
 _excl_rej="$(apply_cmd reject "$excl_id" excluded path 2>&1)"
 check "excluded reject exit" "$?" "0"
 
+# Directory excludes carry a trailing slash in the shared list; host check
+# must refuse a file inside each dir and still pass similar-looking sources.
+dn=0
+for dp in .ssh/x .kube/config .aws/credentials .gnupg/x .docker/x .terraform/x sub/.ssh/x; do
+  dn=$((dn + 1))
+  dir_id="20261212T0707${dn}0Z-dirx000${dn}"
+  mk_req "$dir_id" "touch $dp"
+  printf 'diff --git a/%s b/%s\nnew file mode 100644\n--- /dev/null\n+++ b/%s\n@@ -0,0 +1 @@\n+x\n' "$dp" "$dp" "$dp" >"$ROOT/inbox/$dir_id/changes.patch"
+  _dir_out="$(apply_cmd check "$dir_id" --sha256 "$(req_sha "$dir_id")" 2>&1)"
+  dir_rc=$?
+  check "dir exclude $dp refused" "$([ "$dir_rc" -ne 0 ] && echo yes || echo no)" "yes"
+  check "dir exclude $dp reason" "$(grep -c 'excluded path' "$ROOT/push/results/$dir_id.reason.txt" 2>/dev/null || true)" "1"
+done
+ok_id="20261212T070800Z-dirok001"
+mk_req "$ok_id" "legit similar names"
+: >"$ROOT/inbox/$ok_id/changes.patch"
+for lp in src/lib/util.ts docs/secrets.md sub/kubeconfig.po.ts; do
+  printf 'diff --git a/%s b/%s\nnew file mode 100644\n--- /dev/null\n+++ b/%s\n@@ -0,0 +1 @@\n+x\n' "$lp" "$lp" "$lp" >>"$ROOT/inbox/$ok_id/changes.patch"
+done
+_ok_out="$(apply_cmd check "$ok_id" --sha256 "$(req_sha "$ok_id")" 2>&1)"
+check "legit similar names pass check" "$?" "0"
+
+# Guest diff: files inside excluded dirs never reach the patch.
+mkdir -p "$ROOT/orig/dirrepo" "$ROOT/scratch/dirrepo"
+printf 'base\n' >"$ROOT/orig/dirrepo/base.txt"
+cp -a "$ROOT/orig/dirrepo/." "$ROOT/scratch/dirrepo/"
+for dp in .ssh/x .kube/config .aws/profile .gnupg/x .docker/x .terraform/x sub/.ssh/x \
+  src/lib/util.ts docs/secrets.md kubeconfig.po.ts; do
+  mkdir -p "$ROOT/scratch/dirrepo/$(dirname "$dp")"
+  printf 'new\n' >"$ROOT/scratch/dirrepo/$dp"
+done
+gd_out="$("$ROOT/agentbox-diff-test" dirrepo "dir excludes" 2>&1)"
+check "guest dir-exclude diff exit" "$?" "0"
+gd_id="$(printf '%s\n' "$gd_out" | sed -n 's/created drop request //p')"
+gd_patch="$ROOT/inbox/$gd_id/changes.patch"
+for dp in .ssh/ .kube/ .aws/ .gnupg/ .docker/ .terraform/; do
+  check "guest patch has no $dp" "$(grep -c -- "/$dp" "$gd_patch" || true)" "0"
+done
+for lp in src/lib/util.ts docs/secrets.md kubeconfig.po.ts; do
+  check "guest patch keeps $lp" "$(grep -c -- "^+++ b/$lp\$" "$gd_patch" || true)" "1"
+done
+
 aws_id="20261212T060607Z-aws00001"
 mk_req "$aws_id" "touch aws"
 cat >"$ROOT/inbox/$aws_id/changes.patch" <<'PATCH'
@@ -509,6 +551,137 @@ _rejlock_out="$(apply_cmd reject "$rejlock_id" reject lock test 2>&1)"
 check "reject exit" "$?" "0"
 check "reject removes reviewed copy" "$([ -e "$ROOT/push/reviewed/$rejlock_id" ] && echo yes || echo no)" "no"
 check "reject left repo alone" "$(cat "$ROOT/repo/a.txt")" "$(printf 'one\nEIGHT')"
+
+# Host validator: modes, hook paths and control bytes. Patches are
+# hand-crafted in the inbox format; each must be refused by check with a
+# one-line reason that names the offence, and must leave no reviewed copy.
+expect_refused() {
+  local id="$1" label="$2" pattern="$3"
+  mk_req "$id" "$label"
+  cat >"$ROOT/inbox/$id/changes.patch"
+  local out rc
+  out="$(apply_cmd check "$id" --sha256 "$(req_sha "$id")" 2>&1)"
+  rc=$?
+  printf '%s\n' "$out"
+  check "$label check refused" "$([ "$rc" -ne 0 ] && echo yes || echo no)" "yes"
+  check "$label reason names the offence" "$(grep -c -e "$pattern" "$ROOT/push/results/$id.reason.txt" || true)" "1"
+  check "$label reason is one line" "$(wc -l <"$ROOT/push/results/$id.reason.txt" | tr -d ' ')" "1"
+  check "$label stores no reviewed copy" "$([ -e "$ROOT/push/reviewed/$id" ] && echo yes || echo no)" "no"
+  apply_cmd reject "$id" "$label" >/dev/null 2>&1
+}
+expect_refused "20261212T080801Z-modeexec1" "executable new file" "forbidden file mode in patch: '100755'" <<'PATCH'
+diff --git a/tool.sh b/tool.sh
+new file mode 100755
+--- /dev/null
++++ b/tool.sh
+@@ -0,0 +1 @@
++echo hi
+PATCH
+expect_refused "20261212T080802Z-modechg001" "mode change" "mode change not supported" <<'PATCH'
+diff --git a/a.txt b/a.txt
+old mode 100644
+new mode 100755
+PATCH
+expect_refused "20261212T080803Z-indexexec1" "index line mode" "forbidden file mode in patch: '100755'" <<'PATCH'
+diff --git a/a.txt b/a.txt
+index 1111111..2222222 100755
+--- a/a.txt
++++ b/a.txt
+@@ -1,2 +1,2 @@
+ one
+-EIGHT
++TEN
+PATCH
+expect_refused "20261212T080804Z-gitlink001" "gitlink" "forbidden file mode in patch: '160000'" <<'PATCH'
+diff --git a/vendor/sub b/vendor/sub
+new file mode 160000
+index 0000000..1234567
+--- /dev/null
++++ b/vendor/sub
+@@ -0,0 +1 @@
++Subproject commit 1234567890123456789012345678901234567890
+PATCH
+expect_refused "20261212T080805Z-husky0001" "husky hook" "git hook path in patch" <<'PATCH'
+diff --git a/.husky/pre-commit b/.husky/pre-commit
+new file mode 100644
+--- /dev/null
++++ b/.husky/pre-commit
+@@ -0,0 +1 @@
++echo hi
+PATCH
+expect_refused "20261212T080806Z-githooks01" "git-hooks dir" "git hook path in patch" <<'PATCH'
+diff --git a/git-hooks/pre-commit b/git-hooks/pre-commit
+new file mode 100644
+--- /dev/null
++++ b/git-hooks/pre-commit
+@@ -0,0 +1 @@
++echo hi
+PATCH
+expect_refused "20261212T080807Z-dotgithook1" "nested .githooks dir" "git hook path in patch" <<'PATCH'
+diff --git a/tools/.githooks/pre-push b/tools/.githooks/pre-push
+new file mode 100644
+--- /dev/null
++++ b/tools/.githooks/pre-push
+@@ -0,0 +1 @@
++echo hi
+PATCH
+
+git -C "$ROOT/repo" config core.hooksPath tools/myhooks
+expect_refused "20261212T080808Z-hookspath1" "core.hooksPath relative" "core.hooksPath path in patch" <<'PATCH'
+diff --git a/tools/myhooks/pre-commit b/tools/myhooks/pre-commit
+new file mode 100644
+--- /dev/null
++++ b/tools/myhooks/pre-commit
+@@ -0,0 +1 @@
++echo hi
+PATCH
+git -C "$ROOT/repo" config core.hooksPath "$ROOT/repo/abs-hooks"
+expect_refused "20261212T080809Z-hookspath2" "core.hooksPath absolute" "core.hooksPath path in patch" <<'PATCH'
+diff --git a/abs-hooks/commit-msg b/abs-hooks/commit-msg
+new file mode 100644
+--- /dev/null
++++ b/abs-hooks/commit-msg
+@@ -0,0 +1 @@
++echo hi
+PATCH
+# A hooksPath outside the repo cannot be reached by a patch: ordinary patches pass.
+git -C "$ROOT/repo" config core.hooksPath "$ROOT/outside-hooks"
+okhook_id="20261212T080810Z-hookspath3"
+mk_req "$okhook_id" "hooksPath outside repo"
+cat >"$ROOT/inbox/$okhook_id/changes.patch" <<'PATCH'
+diff --git a/plain.txt b/plain.txt
+new file mode 100644
+--- /dev/null
++++ b/plain.txt
+@@ -0,0 +1 @@
++plain
+PATCH
+_okhook_check="$(apply_cmd check "$okhook_id" --sha256 "$(req_sha "$okhook_id")" 2>&1)"
+check "core.hooksPath outside repo does not block a plain patch" "$?" "0"
+apply_cmd reject "$okhook_id" "hooksPath outside repo" >/dev/null 2>&1
+git -C "$ROOT/repo" config --unset core.hooksPath
+
+# Terminal control bytes: check refuses, show and list print them escaped,
+# and the digests still cover the real bytes.
+esc_id="20261212T080811Z-escbyte001"
+mk_req "$esc_id" "esc byte"
+printf 'diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,2 +1,2 @@\n one\n-EIGHT\n+\033[2Jowned\n' >"$ROOT/inbox/$esc_id/changes.patch"
+esc_show="$(apply_cmd show "$esc_id" 2>&1)"
+check "show of patch with ESC exits 0" "$?" "0"
+check "show output has no raw ESC byte" "$(printf '%s' "$esc_show" | LC_ALL=C grep -c "$(printf '\033')" || true)" "0"
+check "show output renders ESC as visible escape" "$(printf '%s' "$esc_show" | grep -c -F '+\x1b[2Jowned' || true)" "1"
+check "show patch_sha256 is of the real bytes" "$(printf '%s' "$esc_show" | sed -n 's/^patch_sha256=//p')" "$(sha256sum "$ROOT/inbox/$esc_id/changes.patch" | cut -d' ' -f1)"
+esc_out="$(apply_cmd check "$esc_id" --sha256 "$(req_sha "$esc_id")" 2>&1)"
+esc_rc=$?
+printf '%s\n' "$esc_out"
+check "check refuses ESC byte" "$([ "$esc_rc" -ne 0 ] && echo yes || echo no)" "yes"
+check "ESC reason names the byte" "$(grep -c 'control byte 0x1b' "$ROOT/push/results/$esc_id.reason.txt" || true)" "1"
+check "ESC check stores no reviewed copy" "$([ -e "$ROOT/push/reviewed/$esc_id" ] && echo yes || echo no)" "no"
+mk_req "$esc_id" 'list\u001b[2Jmsg'
+esc_list="$(apply_cmd list 2>&1)"
+check "list output has no raw ESC byte" "$(printf '%s' "$esc_list" | LC_ALL=C grep -c "$(printf '\033')" || true)" "0"
+check "list renders ESC as visible escape" "$(printf '%s' "$esc_list" | grep -c -F 'list\x1b[2Jmsg' || true)" "1"
+apply_cmd reject "$esc_id" "esc byte" >/dev/null 2>&1
 
 # Guest diff fails closed on bad names, modes, and symlinks.
 inbox_before="$(ls -1 "$ROOT/inbox" | wc -l | tr -d ' ')"
@@ -751,7 +924,8 @@ fi
 # a representative subset of the policy in agentbox.nix.
 STAGE_SRC="$TEST_DIR/../scripts/agentbox-stage.sh"
 RSYNC_BIN="${AGENTBOX_RSYNC:-$(command -v rsync || true)}"
-if [ ! -r "$STAGE_SRC" ] || [ -z "$RSYNC_BIN" ]; then
+GIT_BIN="${AGENTBOX_GIT:-$(command -v git || true)}"
+if [ ! -r "$STAGE_SRC" ] || [ -z "$RSYNC_BIN" ] || [ -z "$GIT_BIN" ]; then
   printf 'SKIP agentbox-stage cases (script or rsync not found)\n'
 else
   ST="$ROOT/stage"
@@ -770,6 +944,7 @@ else
     -e "s|@stageRoot@|$ST/root|g" \
     -e "s|@excludeFile@|$ST/excludes|g" \
     -e "s|@rsync@/bin/rsync|$RSYNC_BIN|g" \
+    -e "s|@git@/bin/git|$GIT_BIN|g" \
     "$STAGE_SRC" >"$ST/stage.sh"
   mkdir -p "$ST/root/stagerepo"
   # Stale content from an older snapshot: excluded files and an
@@ -804,6 +979,113 @@ else
   sed -e "s|'stagerepo=$ST/live'|'../x=$ST/live'|" "$ST/stage.sh" >"$ST/stage-bad.sh"
   bash -e "$ST/stage-bad.sh" 2>/dev/null
   check "stage refuses unsafe repo name" "$([ $? -ne 0 ] && echo yes || echo no)" "yes"
+
+  # Git checkout source: only tracked files and untracked-but-not-ignored
+  # files are staged; ignored files never are, and stale copies of them
+  # are removed. Names with glob characters must not leak or over-match.
+  GL="$ST/gitlive"
+  mkdir -p "$GL/ignoredir" "$GL/keepdir" "$GL/emptydir" "$ST/root/gitrepo"
+  git -C "$GL" init -q
+  printf '*.cfg\ndevenv.nix\nignoredir/\nkeepdir/*.log\n/a\\[1\\].tmp\n' >"$GL/.gitignore"
+  printf 'tracked\n' >"$GL/tracked.txt"
+  printf 'forced\n' >"$GL/keepdir/forced.log"
+  printf 'bye\n' >"$GL/removed.txt"
+  git -C "$GL" add .gitignore tracked.txt removed.txt
+  git -C "$GL" add -f keepdir/forced.log
+  printf 'untracked\n' >"$GL/untracked.txt"
+  printf 'pw\n' >"$GL/muster.cfg"
+  printf 'nix\n' >"$GL/devenv.nix"
+  printf 'x\n' >"$GL/ignoredir/f.txt"
+  printf 'junk\n' >"$GL/keepdir/other.log"
+  printf 'ignored\n' >"$GL/a[1].tmp"
+  printf 'sibling\n' >"$GL/a1.tmp"
+  mkdir -p "$GL/src/lib"
+  printf 'src\n' >"$GL/src/lib/util.ts"
+  git -C "$GL" add src/lib/util.ts
+  printf 'old\n' >"$ST/root/gitrepo/muster.cfg"
+  sed "s|'stagerepo=$ST/live'|'gitrepo=$GL'|" "$ST/stage.sh" >"$ST/stage-git.sh"
+  bash -e "$ST/stage-git.sh"
+  check "stage git first run exit" "$?" "0"
+  gitinode1="$(stat -c %i "$ST/root/gitrepo")"
+  check "stage git tracked file present" "$(cat "$ST/root/gitrepo/tracked.txt")" "tracked"
+  check "stage git untracked non-ignored file present" "$(cat "$ST/root/gitrepo/untracked.txt")" "untracked"
+  check "stage git ignored *.cfg absent" "$([ -e "$ST/root/gitrepo/muster.cfg" ] && echo yes || echo no)" "no"
+  check "stage git ignored devenv.nix absent" "$([ -e "$ST/root/gitrepo/devenv.nix" ] && echo yes || echo no)" "no"
+  check "stage git ignored dir absent" "$([ -e "$ST/root/gitrepo/ignoredir" ] && echo yes || echo no)" "no"
+  check "stage git ignored glob-named file absent" "$([ -e "$ST/root/gitrepo/a[1].tmp" ] && echo yes || echo no)" "no"
+  check "stage git glob-lookalike sibling present" "$(cat "$ST/root/gitrepo/a1.tmp")" "sibling"
+  check "stage git force-added file in ignored pattern present" "$(cat "$ST/root/gitrepo/keepdir/forced.log")" "forced"
+  check "stage git untracked ignored sibling absent" "$([ -e "$ST/root/gitrepo/keepdir/other.log" ] && echo yes || echo no)" "no"
+  check "stage git empty dir kept" "$([ -d "$ST/root/gitrepo/emptydir" ] && echo yes || echo no)" "yes"
+  check "stage git tracked nested source file present" "$(cat "$ST/root/gitrepo/src/lib/util.ts")" "src"
+  check "stage git .git dir absent" "$([ -e "$ST/root/gitrepo/.git" ] && echo yes || echo no)" "no"
+  rm "$GL/removed.txt"
+  printf 'late\n' >"$GL/late.cfg"
+  printf 'planted\n' >"$ST/root/gitrepo/late.cfg"
+  bash -e "$ST/stage-git.sh"
+  check "stage git restage exit" "$?" "0"
+  check "stage git restage keeps inode" "$(stat -c %i "$ST/root/gitrepo")" "$gitinode1"
+  check "stage git restage drops planted ignored file" "$([ -e "$ST/root/gitrepo/late.cfg" ] && echo yes || echo no)" "no"
+  check "stage git restage drops removed file" "$([ -e "$ST/root/gitrepo/removed.txt" ] && echo yes || echo no)" "no"
+  check "stage git restage keeps tracked file" "$(cat "$ST/root/gitrepo/tracked.txt")" "tracked"
+
+  # Fail closed: when git cannot list ignored files the run exits non-zero
+  # (checked without errexit in the caller) and nothing is staged.
+  printf '#!/bin/sh\nexit 1\n' >"$ST/fakegit"
+  chmod +x "$ST/fakegit"
+  sed -e "s|'gitrepo=$GL'|'failrepo=$GL'|" -e "s|$GIT_BIN|$ST/fakegit|g" \
+    "$ST/stage-git.sh" >"$ST/stage-fail.sh"
+  mkdir -p "$ST/root/failrepo"
+  bash "$ST/stage-fail.sh" 2>"$ST/fail.err"
+  check "stage git failure exits non-zero" "$([ $? -ne 0 ] && echo yes || echo no)" "yes"
+  check "stage git failure names the repo" "$(grep -c "repo: 'failrepo'" "$ST/fail.err" || true)" "1"
+  check "stage git failure stages no ignored file" "$([ -e "$ST/root/failrepo/muster.cfg" ] && echo yes || echo no)" "no"
+  check "stage git failure stages nothing at all" "$(find "$ST/root/failrepo" -mindepth 1 | wc -l)" "0"
+
+  # The real exclude list from agentbox.nix (AGENTBOX_EXCLUDES, rendered by
+  # just agentbox-test): credential names drop at any depth, ordinary
+  # sources with similar names stay.
+  if [ -n "${AGENTBOX_EXCLUDES:-}" ] && [ -r "$AGENTBOX_EXCLUDES" ]; then
+    RL="$ST/reallive"
+    mkdir -p "$RL/sub/.kube" "$RL/sub/.ssh" "$RL/.terraform" "$RL/.docker" "$RL/.gnupg" "$RL/ok/lib"
+    for n in .npmrc .netrc .pgpass .pypirc .git-credentials .vault-token \
+      id_ecdsa id_ecdsa.pub id_dsa kubeconfig kubeconfig.yaml x.kubeconfig \
+      db.kdbx a.jks a.keystore prod.tfvars terraform.tfstate terraform.tfstate.backup \
+      credentials credentials.json secrets.json secrets.yaml api.token .env; do
+      printf 's\n' >"$RL/$n"
+      printf 's\n' >"$RL/sub/$n"
+    done
+    printf 's\n' >"$RL/sub/.kube/config"
+    printf 's\n' >"$RL/sub/.ssh/id_x"
+    printf 's\n' >"$RL/.terraform/s"
+    printf 's\n' >"$RL/.docker/config.json"
+    printf 's\n' >"$RL/.gnupg/k"
+    for n in kubeconfig-list.po.ts kubeconfig.spec.ts credentials.vue credentials.ts secrets.md secrets.po.ts lib/index.ts; do
+      printf 'ok\n' >"$RL/ok/$n"
+    done
+    sed -e "s|$ST/excludes|$AGENTBOX_EXCLUDES|g" -e "s|'stagerepo=$ST/live'|'realrepo=$RL'|" \
+      "$ST/stage.sh" >"$ST/stage-real.sh"
+    bash -e "$ST/stage-real.sh"
+    check "stage real list exit" "$?" "0"
+    leaked=""
+    for n in .npmrc .netrc .pgpass .pypirc .git-credentials .vault-token \
+      id_ecdsa id_ecdsa.pub id_dsa kubeconfig kubeconfig.yaml x.kubeconfig \
+      db.kdbx a.jks a.keystore prod.tfvars terraform.tfstate terraform.tfstate.backup \
+      credentials credentials.json secrets.json secrets.yaml api.token .env \
+      sub/.kube sub/.ssh .terraform .docker .gnupg; do
+      for p in "$n" "sub/$n"; do
+        [ -e "$ST/root/realrepo/$p" ] && leaked="$leaked $p"
+      done
+    done
+    check "stage real list drops every credential name" "$leaked" ""
+    kept=""
+    for n in kubeconfig-list.po.ts kubeconfig.spec.ts credentials.vue credentials.ts secrets.md secrets.po.ts lib/index.ts; do
+      [ -e "$ST/root/realrepo/ok/$n" ] || kept="$kept $n"
+    done
+    check "stage real list keeps look-alike source files" "$kept" ""
+  else
+    printf 'SKIP stage real exclude list cases (AGENTBOX_EXCLUDES unset)\n'
+  fi
 fi
 
 printf 'FAILURES=%s\n' "$failures"
