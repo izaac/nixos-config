@@ -8,6 +8,36 @@
   system = pkgs.stdenv.hostPlatform.system;
   isWorkstation = (osConfig.mySystem.desktop.enable or false) || pkgs.stdenv.hostPlatform.isDarwin;
   hasBluetooth = osConfig.mySystem.core.bluetooth.enable or false;
+
+  # AWS credential variables that outrank the SSO profile used by the
+  # local-bedrock provider. The opencode background server keeps the
+  # environment of whichever shell started it, so scrub them on every start.
+  awsCredVars = [
+    "AWS_BEARER_TOKEN_BEDROCK"
+    "AWS_ACCESS_KEY_ID"
+    "AWS_SECRET_ACCESS_KEY"
+    "AWS_SESSION_TOKEN"
+  ];
+
+  opencodeClean = pkgs.symlinkJoin {
+    name = "opencode-clean-aws-env";
+    paths = [pkgs.opencode];
+    nativeBuildInputs = [pkgs.makeWrapper];
+    postBuild = ''
+      wrapProgram $out/bin/opencode \
+        ${lib.concatMapStringsSep " " (v: "--unset ${v}") awsCredVars}
+    '';
+  };
+
+  # Safety net: print only variable NAMES from the running service
+  # environment, and fail if any AWS credential variable is present.
+  opencodeEnvcheck = pkgs.writeShellApplication {
+    name = "opencode-envcheck";
+    runtimeInputs = [pkgs.procps pkgs.coreutils pkgs.gnugrep];
+    text = builtins.readFile (pkgs.replaceVars ./opencode-envcheck.sh {
+      awsCredRegex = lib.concatStringsSep "|" awsCredVars;
+    });
+  };
 in {
   home.packages = with pkgs;
     [
@@ -109,7 +139,8 @@ in {
 
       # --- AI TOOLS ---
       cloudflared
-      opencode
+      opencodeClean
+      opencodeEnvcheck
     ]
     ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
       fuse3
