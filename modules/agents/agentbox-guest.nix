@@ -529,6 +529,13 @@ in {
       # Refresh the scratch copy from the read-only share without touching
       # node_modules or other build output.
       pkgs.rsync
+      # QA workflow tools: ffmpeg turns captured frames or webm into mp4,
+      # shellcheck and jq back the fixtures and plan checks, sqlite reads
+      # the opencode session database for debugging.
+      pkgs.ffmpeg-headless
+      pkgs.shellcheck
+      pkgs.jq
+      pkgs.sqlite
       agentboxDiff
       awsBroker
       opencodeWrapper

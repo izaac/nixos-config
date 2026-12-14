@@ -260,7 +260,8 @@ that file exists. It writes `/home/agent/.config/gh/hosts.yml` (0600).
   without touching `node_modules`) are installed. `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` and
   `PLAYWRIGHT_CHROMIUM_PATH` point at the system Chromium; `dashboard-e2e-pw` reads that variable in
   `playwright.config.ts` and `playwright-ct.config.ts`. The repo's own `@playwright/test` version
-  runs; `playwright-driver` from nixpkgs is deliberately not used.
+  runs; `playwright-driver` from nixpkgs is deliberately not used. `ffmpeg-headless`, `shellcheck`,
+  `jq` and `sqlite` are installed for recordings, fixtures checks and session debugging.
 - Rootless podman with `dockerCompat`, no docker socket, storage under
   `/srv/scratch/containers/storage`, subuid and subgid ranges for `agent`, cgroup delegation for
   user sessions.
