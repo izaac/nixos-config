@@ -1116,11 +1116,11 @@ else
   printf '#!/bin/sh\nprintf "%%s" "$OPENCODE_CONFIG_CONTENT"\n' >"$OC/stub/bin/opencode"
   chmod +x "$OC/stub/bin/opencode"
   printf '{"mcp":{}}\n' >"$OC/mcp.json"
+  printf '{"providers":{"local-bedrock":{"settings":{"baseURL":"http://10.99.0.1:8765"}}}}\n' >"$OC/guest.json"
   sed -e "s|@opencode@|$OC/stub|g" \
-    -e "s|@agentboxHostAddress@|10.99.0.1|g" \
+    -e "s|@guestOpencodeConfig@|$OC/guest.json|g" \
     -e "s|@opencodeDataHome@|$OC/data|g" \
     -e "s|@mcpDefaultConfig@|$OC/mcp.json|g" \
-    -e "s|@mcpForcedServers@|{}|g" \
     -e "s|/mnt/secrets/opencode_env|$OC/opencode_env|g" \
     "$WRAP_SRC" >"$OC/wrapper.sh"
   skill_rule='.permissions // [] | map(select(.action == "skill" and .resource == "agentbox" and .effect == "deny")) | length'

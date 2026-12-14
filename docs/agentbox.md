@@ -296,8 +296,10 @@ The guest `aws` command is a shim that ssh's to `agentbox-aws@10.99.0.1` with th
   `KEY=VALUE` lines become environment variables for opencode. It then unsets
   `AWS_BEARER_TOKEN_BEDROCK` and exports `OPENCODE_CONFIG_CONTENT`, which points the `local-bedrock`
   provider at the host proxy (see [Bedrock](#bedrock-through-the-host-proxy)) and sets the
-  `basic-memory` MCP entry (see [MCP servers](#mcp-servers)). It also exports `OPENCODE_CONFIG`,
-  which loads the guest-only `modules/agents/guest-agents.md` via `instructions`.
+  `basic-memory` MCP entry (see [MCP servers](#mcp-servers)). The content comes from a JSON file
+  built in `agentbox-guest.nix` (`guestOpencodeConfig`); the wrapper only adds the skill deny rule
+  with `jq`. It also exports `OPENCODE_CONFIG`, which loads the guest-only
+  `modules/agents/guest-agents.md` via `instructions`.
 - `agentbox-opencode-config.service` runs at boot as `agent`, creates `/home/agent/.config/opencode`
   as a real, writable directory (removing an old whole-dir symlink if one is there), and links each
   entry of `/mnt/repos/nixos-config/home/ai-agents/opencode/` into it. opencode can then write its
@@ -341,10 +343,10 @@ my-server = {
 - Guest side: the wrapper's `OPENCODE_CONFIG_CONTENT` merges after the shared config and overrides
   only `local-bedrock` (plus the `basic-memory` entry): `baseURL http://10.99.0.1:8765`,
   `auth sigv4`, dummy `accessKeyId`/`secretAccessKey`, region `us-east-1`, no profile.
-- Guest seats: the same inline document sets the `build` agent's system prompt (plain English, work
-  inline, never push, host changes only through `agentbox-diff`) and pins the `general` and
-  `explore` subagents to `local-bedrock/claude-haiku`, so the guest never needs an outside free
-  model.
+- Guest seats: the same guest config sets the `build` agent's system prompt (plain English, work
+  inline, never push, host changes only through `agentbox-diff`) and pins `build` to
+  `local-bedrock/claude-sonnet` and the `general` and `explore` subagents to
+  `local-bedrock/claude-haiku`, so the guest never needs an outside free model.
 - Network: `agentbox-fw` and nixos-fw accept tcp/8765 from `10.99.0.2` to `10.99.0.1`; the proxy
   binds only `10.99.0.1:8765`. Anything on the guest that reaches it can spend the host user's
   Bedrock access within the allowlist.
@@ -376,6 +378,12 @@ aws sso login --profile bedrock
 ```
 
 No restart is needed; the next request picks up the new token.
+
+Host opencode uses the same `bedrock` profile. Env credentials outrank the profile, and the opencode
+background server keeps the environment of the shell that started it, so the host `opencode` is
+wrapped to unset `AWS_BEARER_TOKEN_BEDROCK`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and
+`AWS_SESSION_TOKEN` (`home/shell/packages.nix`). `opencode-envcheck` lists those variable names,
+never values, if the running service holds any; fix with `opencode service restart`.
 
 Verify (host, then guest):
 
