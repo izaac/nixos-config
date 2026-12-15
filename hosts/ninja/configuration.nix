@@ -22,6 +22,7 @@ in {
     ./audio.nix
     ./chromium.nix
     ./ssh.nix
+    ./vpn-client.nix
     ../../modules/agents/agentbox.nix
     ../../modules/agents/agentbox-aws.nix
     ../../modules/agents/agentbox-bedrock.nix
