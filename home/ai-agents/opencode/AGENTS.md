@@ -50,5 +50,7 @@ Never push to a remote unless user asks in current turn. Commit and amend only o
 attribution trailers. Before any push, leakage audit must pass: `just audit` or pre-push hook
 running the same script. Never bypass except for a reviewed false positive.
 
+Wrap commit bodies near 80 columns; keep the subject one imperative line.
+
 Never hardcode LAN IPs or network topology in configs, docs or examples. Address hosts by name, mDNS
 or tailnet.
