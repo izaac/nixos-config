@@ -320,7 +320,6 @@
     ];
     casks = [
       "cyberduck"
-      "firefox"
       "google-chrome"
       "gpg-suite-no-mail"
       "iterm2"
@@ -333,13 +332,15 @@
       "protonvpn"
       "slack"
       "telegram"
-      "unetbootin"
       "tailscale-app"
+      "vivaldi"
       "vlc"
       "windows-app"
       "zed"
     ];
     brews = [
+      "awscli"
+      "git"
       "podman"
     ];
     masApps = {};
