@@ -2,6 +2,7 @@
   config,
   pkgs,
   lib,
+  userConfig,
   ...
 }: let
   cfg = config.mySystem.core.tailscale;
@@ -16,6 +17,9 @@
   # that clearing them in Nix actually withdraws them from the tailnet.
   upFlags = [
     "--ssh"
+    # Let the primary user run the CLI as operator, so Taildrop
+    # (`tailscale file get`) and other user-level commands need no root.
+    "--operator=${userConfig.username}"
     "--accept-dns=${lib.boolToString cfg.acceptDns}"
     "--advertise-routes=${lib.concatStringsSep "," cfg.advertiseRoutes}"
     "--advertise-exit-node=${lib.boolToString cfg.advertiseExitNode}"
