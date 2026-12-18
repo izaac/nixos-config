@@ -8,7 +8,7 @@ prompt.
 
 ## Seats and cost
 
-- `explore`, `general`: `deepseek-v4.1-flash`. Search, bulk edits, runs.
+- `explore`, `general`: `deepseek-v4.1-flash` (DeepSeek V4.1 Flash 1214). Search, bulk edits, runs.
 - `lite-assistant`, `reader`: `hy4-flash` (near-zero). Q&A, formatting / bulk distillation. Never
   review.
 - `evidence-vision`: `gpt-5.6-luna`. Images and PDFs to claim cards.

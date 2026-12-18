@@ -47,8 +47,7 @@
         "attemptsBeforeFallback": 3,
         "retryDelayMs": 1000,
         "fallbacks": [
-          // Primary chain, Go seats only, cheapest first: muse-ember / deepseek -> qwen -> glm -> minimax.
-          { "from": "opencode-go/muse-ember-1.1-free", "to": "opencode-go/qwen3.8-flash" },
+          // Primary chain, Go seats only, cheapest first: deepseek -> qwen -> glm -> minimax.
           { "from": "opencode-go/deepseek-v4.1-flash", "to": "opencode-go/qwen3.8-flash" },
           { "from": "opencode-go/qwen3.8-flash", "to": "opencode-go/glm-5.3-flash" },
           { "from": "opencode-go/glm-5.3-flash", "to": "opencode-go/minimax-m3" },
@@ -226,12 +225,12 @@
       "model": "local-bedrock/claude-opus",
     },
 
-    // Read-only search: DeepSeek V4.1 Flash via OpenCode Go (snapshot 1017
-    // per the owner). The agentbox guest overrides this seat to Bedrock Haiku.
+    // Read-only search: DeepSeek V4.1 Flash 1214 via OpenCode Go.
+    // The agentbox guest overrides this seat to Bedrock Haiku.
     "explore": {
       "model": "opencode-go/deepseek-v4.1-flash",
     },
-    // Multi-step worker: DeepSeek V4.1 Flash via OpenCode Go, same pin as explore.
+    // Multi-step worker: DeepSeek V4.1 Flash 1214 via OpenCode Go, same pin as explore.
     // The agentbox guest overrides this seat to Bedrock Haiku.
     "general": {
       "model": "opencode-go/deepseek-v4.1-flash",
