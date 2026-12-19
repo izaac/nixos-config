@@ -174,9 +174,30 @@
       }
     '';
 
-    # Seamless Ctrl+HJKL navigation across Neovim splits and tmux panes.
-    # Paired with the is_vim detection in home/tmux.nix.
+    # Seamless Ctrl+HJKL navigation across Neovim splits and the multiplexer.
+    # Tmux keeps vim-tmux-navigator (paired with home/tmux.nix). Inside Zellij
+    # switch to zellij-nav.nvim, paired with vim-zellij-navigator and autolock
+    # in home/darwin/zellij.nix. Only one plugin owns the keymaps, selected by
+    # the ZELLIJ environment variable.
     "nvim/lua/plugins/tmux-navigator.lua".text = ''
+      if vim.env.ZELLIJ then
+        return {
+          {
+            "swaits/zellij-nav.nvim",
+            event = "VeryLazy",
+            keys = {
+              { "<C-h>", "<cmd>ZellijNavigateLeftTab<cr>",  desc = "Navigate left" },
+              { "<C-j>", "<cmd>ZellijNavigateDown<cr>",     desc = "Navigate down" },
+              { "<C-k>", "<cmd>ZellijNavigateUp<cr>",       desc = "Navigate up" },
+              { "<C-l>", "<cmd>ZellijNavigateRightTab<cr>", desc = "Navigate right" },
+            },
+            config = function()
+              require("zellij-nav").setup()
+            end,
+          },
+        }
+      end
+
       return {
         {
           "christoomey/vim-tmux-navigator",

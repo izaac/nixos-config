@@ -357,8 +357,10 @@
       imports = [
         ../../home/core.nix
 
+        ../../home/darwin/alacritty.nix
         ../../home/darwin/kitty.nix
         ../../home/darwin/rclone-mount.nix
+        ../../home/darwin/zellij.nix
         ../../home/darwin/screenshots.nix
         ../../home/lazyvim.nix
         ../../home/zed.nix
