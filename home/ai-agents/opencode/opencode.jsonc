@@ -325,7 +325,7 @@
       "nixos": {
         "type": "local",
         "command": ["nix", "run", "github:utensils/mcp-nixos", "--"],
-        "protocol": "2026-07-28",
+        "protocol": "legacy",
         "disabled": true,
       },
       // Basic Memory: local-first knowledge graph in plain markdown at
@@ -337,7 +337,7 @@
       "basic-memory": {
         "type": "local",
         "command": ["uvx", "basic-memory@1.0.0", "mcp"],
-        "protocol": "2026-07-28",
+        "protocol": "legacy",
         "environment": {
           "BASIC_MEMORY_NO_PROMOS": "1",
         },

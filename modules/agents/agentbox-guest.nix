@@ -203,7 +203,7 @@
           UV_PYTHON_DOWNLOADS = "never";
         };
         extra = {
-          protocol = "2026-07-28";
+          protocol = "legacy";
           timeout.startup = 120000;
         };
       }
