@@ -192,7 +192,8 @@
               { "<C-l>", "<cmd>ZellijNavigateRightTab<cr>", desc = "Navigate right" },
             },
             config = function()
-              require("zellij-nav").setup()
+              -- setup() indexes opts.config, so pass a table; nil would error.
+              require("zellij-nav").setup({})
             end,
           },
         }
