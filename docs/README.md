@@ -49,6 +49,7 @@ Adding a new host requires only a `hosts/<name>/` directory with a `system.nix` 
 - [Alacritty + Zellij (Mac POC)](alacritty-zellij.md)
 - [zsh keymaps and keybindings](zsh.md)
 - [LazyVim (Neovim)](lazyvim.md)
+- [Helix (Mac)](helix.md)
 - [mpv Media Player](mpv.md)
 - [Zathura PDF Viewer](zathura.md)
 - [Transmission VPN](transmission-vpn.md)

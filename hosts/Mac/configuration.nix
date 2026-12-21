@@ -341,6 +341,7 @@
     brews = [
       "awscli"
       "git"
+      "marksman"
       "podman"
     ];
     masApps = {};
@@ -358,6 +359,7 @@
         ../../home/core.nix
 
         ../../home/darwin/alacritty.nix
+        ../../home/darwin/helix.nix
         ../../home/darwin/kitty.nix
         ../../home/darwin/rclone-mount.nix
         ../../home/darwin/zellij.nix
