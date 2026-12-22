@@ -3,9 +3,9 @@
 > How the terminal and the multiplexer fit together. See also: [Kitty Terminal](kitty.md) and
 > [tmux](tmux.md).
 
-On every host tmux runs inside Kitty. They stack in two layers, and most of the friction people hit
-with terminal multiplexers (washed-out colors, broken clipboard, clashing shortcuts) is already
-handled by the settings below.
+On the `ninja` desktop and the Mac, tmux runs inside Kitty. They stack in two layers, and most of
+the friction people hit with terminal multiplexers (washed-out colors, broken clipboard, clashing
+shortcuts) is already handled by the settings below.
 
 ## Who owns what
 

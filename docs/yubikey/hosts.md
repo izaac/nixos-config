@@ -1,6 +1,6 @@
 # Host Configuration & Smartcard Access
 
-> **Last Updated**: 2026-11-21 **Hardware**: YubiKey 5.7.1 (OpenPGP applet 3.4) **Hosts**: ninja,
+> **Last Updated**: 2026-12-22 **Hardware**: YubiKey 5.7.1 (OpenPGP applet 3.4) **Hosts**: ninja,
 > Mac, snail
 
 ---
@@ -10,7 +10,7 @@
 - [YubiKey & OpenPGP Overview](README.md)
 - [OpenPGP Applet Anatomy](gpg-applet.md)
 - [Git Commit & Tag Signing](git-signing.md)
-- [SOPS Break-Glass Decryption](sops-break-glass.md)
+- [SOPS Break-Glass Decryption (historical PGP notes)](sops-break-glass.md)
 - [Backup, Paperkey & Master Key Strip](backup-recovery.md)
 - [Host Configuration (Mac)](../mac.md)
 
@@ -49,9 +49,9 @@ the OpenPGP CCID interface.
 
 ### 2. Requirements for Any Fresh or Scratch `GNUPGHOME`
 
-Whenever you create an isolated `GNUPGHOME` (for example, testing `paperkey` restore or break-glass
-SOPS decryption in `/tmp/opencode/gpg-test`), GnuPG ignores `~/.gnupg/`. You must populate two files
-inside the scratch directory before running `gpg`:
+Whenever you create an isolated `GNUPGHOME` (for example, testing `paperkey` restore in
+`/tmp/opencode/gpg-test`), GnuPG ignores `~/.gnupg/`. You must populate two files inside the scratch
+directory before running `gpg`:
 
 ```bash
 export GNUPGHOME=/tmp/opencode/gpg-test
@@ -189,7 +189,9 @@ echo "ninja test" | gpg --clearsign
 ## Host 2: `Mac` (macOS / `aarch64-darwin`)
 
 On `Mac`, `hosts/Mac/configuration.nix` configures `home-manager` with `home/core.nix`,
-`home/darwin/*`, `home/lazyvim.nix`, and `home/zed.nix`. It **does not** import `home/dev.nix`.
+`home/darwin/*`, `home/lazyvim.nix`, and `home/zed.nix`. `home/core.nix` imports `home/dev.nix`, so
+the same declarative Git signing and GPG agent modules apply on Mac; only `pinentry` differs
+(`pinentry_mac`).
 
 ### Architecture Differences on macOS
 
@@ -219,16 +221,13 @@ echo "12D77955660CBE15071B7DB73183124333AB684C:6:" | gpg --import-ownertrust
 # 4. Insert the YubiKey and run card-status first to create the ssb> stubs
 gpg --card-status
 
-# 5. Configure Git signing (since home/dev.nix is not imported on Mac)
-git config --global user.name "Izaac Zavaleta"
-git config --global user.email "izaac.zavaleta@suse.com"
-git config --global user.signingkey 0x3183124333AB684C
-git config --global commit.gpgsign true
-git config --global tag.gpgsign true
-
-# 6. Test signing (pinentry-mac GUI window appears -> enter User PIN -> touch YubiKey)
+# 5. Test signing (pinentry-mac GUI window appears -> enter User PIN -> touch YubiKey)
 echo "mac test" | gpg --clearsign
 ```
+
+Git signing is configured declaratively by `home/dev.nix` (imported through `home/core.nix`), so no
+manual `git config` step is needed on Mac. The User PIN field in `pinentry-mac` is the 6+ digit
+OpenPGP User PIN.
 
 ---
 

@@ -1,13 +1,14 @@
 # Kitty Terminal
 
-> **Hosts**: all (`ninja` on Linux and `Mac` on Apple Silicon laptop) **Defined in**:
+> **Hosts**: `ninja` (Linux desktop) and `Mac` (Apple Silicon laptop) **Defined in**:
 >
 > - Linux: [`home/kitty.nix`](../home/kitty.nix), `programs.kitty`, themed by Stylix
 > - Mac: [`home/darwin/kitty.nix`](../home/darwin/kitty.nix), raw `kitty.conf`, **no Stylix**
 
-[Kitty](https://sw.kovidgoyal.net/kitty/) is the terminal on every host. [`tmux`](tmux.md) runs
-inside it for sessions and panes, and the kitty binds below are terminal-level and sit underneath
-tmux's own prefix keys. For how the two layers split the work, see [Kitty + tmux](kitty-tmux.md).
+[Kitty](https://sw.kovidgoyal.net/kitty/) is the terminal on the `ninja` desktop and the Mac.
+[`tmux`](tmux.md) runs inside it for sessions and panes, and the kitty binds below are
+terminal-level and sit underneath tmux's own prefix keys. For how the two layers split the work, see
+[Kitty + tmux](kitty-tmux.md).
 
 The two hosts use **two separate config files** because the Mac needs macOS-only workarounds (shell
 pinning, Option-as-Alt) and is not themed by Stylix. The keybindings are kept in sync so muscle
@@ -36,8 +37,8 @@ copy/paste on Linux, `⌘C/⌘V` on macOS) still apply on top.
 | `Shift+↑` / `Shift+↓`         | Jump to previous / next shell prompt |  Yes  | Yes |
 
 Splits and the zoom toggle require `enabled_layouts splits,stack` (set in both configs). `Shift+↑/↓`
-prompt-jumping relies on kitty **shell integration** being active (enabled on Linux, loaded manually
-on the Mac, see below).
+prompt-jumping relies on kitty **shell integration** being active. Both configurations set
+`shellIntegration.mode = "enabled"`, so kitty injects it automatically for zsh; see below.
 
 ### Useful kitty defaults
 

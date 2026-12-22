@@ -155,7 +155,7 @@ Stylix supplies the colors, and the config only describes the layout.
 | ---------- | --------------------------------------------------------------------- |
 | **Left**   | Session name, plus a reversed `PREFIX` indicator while it is held     |
 | **Middle** | Window list `index:name` with flags (`*` current, `-` last, `Z` zoom) |
-| **Right**  | Weekday, date and time (`%a %d %b  %H:%M`), refreshed every 5 s       |
+| **Right**  | Time only (`%H:%M`), refreshed every 5 s                              |
 
 Activity monitoring is on, so a window with background output gets flagged and a `visual-activity`
 message fires.

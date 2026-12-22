@@ -1,20 +1,21 @@
 # LazyVim (Neovim)
 
-> **Hosts**: all (`ninja` on Linux, `Mac` on Apple Silicon) **Defined in**:
+> **Hosts**: `ninja` (Linux desktop) and `Mac` (Apple Silicon) **Defined in**:
 > [`home/lazyvim.nix`](../home/lazyvim.nix), `programs.neovim`
 
-[LazyVim](https://www.lazyvim.org/) is the Neovim setup on every host. It runs inside
-[tmux](tmux.md), which in turn runs inside [Kitty](kitty.md), so the same three-layer split that
-governs the terminal also frames the editor: Kitty is the window, tmux owns sessions and panes, and
-Neovim is the app in the pane. For how the two terminal layers cooperate, see
+[LazyVim](https://www.lazyvim.org/) is the Neovim setup on the `ninja` desktop and the Mac. It runs
+inside [tmux](tmux.md), which in turn runs inside [Kitty](kitty.md), so the same three-layer split
+that governs the terminal also frames the editor: Kitty is the window, tmux owns sessions and panes,
+and Neovim is the app in the pane. For how the two terminal layers cooperate, see
 [Kitty + tmux](kitty-tmux.md).
 
 Neovim is set as the default editor (`defaultEditor = true`, with `vi` and `vim` aliases), so
 `$EDITOR`, `git` and anything else that shells out to an editor all open LazyVim.
 
-The module loads on the Linux hosts through [`home/desktop.nix`](../home/desktop.nix) and on the Mac
-through the home-manager block in [`hosts/Mac/configuration.nix`](../hosts/Mac/configuration.nix),
-so the editor is identical everywhere.
+The module loads on the `ninja` desktop through [`home/desktop.nix`](../home/desktop.nix) and on the
+Mac through the home-manager block in
+[`hosts/Mac/configuration.nix`](../hosts/Mac/configuration.nix), so the editor setup is the same on
+both.
 
 ---
 
@@ -55,14 +56,14 @@ Language support is declared in `home/lazyvim.nix` as LazyVim
 plugins and LSP wiring, and the matching server has to be on `$PATH` (see
 [Adding a language](#adding-a-language)).
 
-| Extra             | Language | Server     | Provided by                                    |
-| ----------------- | -------- | ---------- | ---------------------------------------------- |
-| `lang.nix`        | Nix      | `nixd`     | [`home/dev.nix`](../home/dev.nix)              |
-| `lang.go`         | Go       | `gopls`    | [`home/dev.nix`](../home/dev.nix)              |
-| `lang.typescript` | JS / TS  | `vtsls`    | wrapper `extraPackages` in `home/lazyvim.nix`  |
-| `lang.python`     | Python   | `pyright`  | wrapper `extraPackages` in `home/lazyvim.nix`  |
-| `lang.toml`       | TOML     | `taplo`    | [`home/dev.nix`](../home/dev.nix)              |
-| `lang.markdown`   | Markdown | `marksman` | Homebrew, on `$PATH` (`brew install marksman`) |
+| Extra             | Language | Server     | Provided by                                                              |
+| ----------------- | -------- | ---------- | ------------------------------------------------------------------------ |
+| `lang.nix`        | Nix      | `nixd`     | [`home/dev.nix`](../home/dev.nix)                                        |
+| `lang.go`         | Go       | `gopls`    | [`home/dev.nix`](../home/dev.nix)                                        |
+| `lang.typescript` | JS / TS  | `vtsls`    | wrapper `extraPackages` in `home/lazyvim.nix`                            |
+| `lang.python`     | Python   | `pyright`  | wrapper `extraPackages` in `home/lazyvim.nix`                            |
+| `lang.toml`       | TOML     | `taplo`    | [`home/dev.nix`](../home/dev.nix)                                        |
+| `lang.markdown`   | Markdown | `marksman` | Homebrew on the Mac only (`brew install marksman`); not bundled on Linux |
 
 Because Mason is off, every linter and formatter an extra spawns also has to be present, not just
 the LSP. The extras pull in more than the language server, so the wrapper bundles the rest through

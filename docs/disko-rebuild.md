@@ -122,17 +122,21 @@ sudo install -D -m 600 -o root -g root /path/to/host-ninja-pq.key /mnt/var/lib/s
 
 ### Restore Editor and Break-Glass Keys
 
-The host PQ age key was installed before the first reboot. Now restore the keys for editing and
+The host PQ age identity was installed before the first reboot. Now restore the keys for editing and
 break-glass:
 
 ```bash
-# Editor age key (for running `sops` on this machine)
+# Editor PQ age identity (for running `sops` on this machine)
 mkdir -p ~/.config/sops/age
-# Copy your editor age key from backup to ~/.config/sops/age/keys.txt
+# Copy your editor identity from backup to ~/.config/sops/age/keys.txt
 
-# Break-glass: YubiKey
-# Just plug it in, sops-nix will use it automatically if configured
+# Break-glass: offline copy of a PQ age identity from the offline backups
+# Boot decryption does not use the YubiKey; the card is only for Git signing.
+SOPS_AGE_KEY_FILE=/path/to/offline-pq-key sops -d secrets/common.yaml > /dev/null
 ```
+
+The offline PQ age identity is the break-glass path. The old PGP break-glass design is historical
+and recorded in [YubiKey SOPS Break-Glass](yubikey/sops-break-glass.md).
 
 Verify secrets are working:
 

@@ -8,7 +8,8 @@ NixOS configuration.
 Workstation hosts use encrypted root volumes for data-at-rest protection:
 
 - **Linux Workstation** (`ninja`): initrd-unlocked LUKS device
-  - `hosts/ninja/hardware.nix`: `boot.initrd.luks.devices."luks-782b8c84-..."`
+  - `hosts/ninja/disko.nix`: `disko.devices.disk.main` defines the LUKS device
+    `luks-782b8c84-7a71-4244-8a98-c884f7678b96`
 - **Mac**: macOS FileVault whole-disk encryption.
 - **plex**: Unencrypted ext4 root via disko (headless server; media payload protected client-side
   via encrypted rclone remote `ul-crypt`).
@@ -63,8 +64,10 @@ Host firewall policy on ninja is enabled in `hosts/ninja/network.nix`:
 - SSH `22`, scoped per interface in `hosts/ninja/ssh.nix` (`eno1` and `tailscale0`), with
   `services.openssh.openFirewall = false`
 - KDE Connect range `1714-1764` (TCP/UDP)
-- `extraInputRules` holds only two exemptions: the CVE-2026-98432 IPv4 TCP-options drop, and
-  container DNS on `podman*` bridges
+- `extraInputRules` holds the CVE-2026-98432 IPv4 TCP-options drop, container DNS accepts on
+  `podman*` bridges, and the agentbox bridge rules: accepts for TCP 22 (AWS broker) and TCP 8765
+  (Bedrock signing proxy) from the guest address to the host address on `br-agentbox`, then a drop
+  for everything else arriving on `br-agentbox`
 
 There is no trusted-host exception. A former `ip saddr 192.168.0.173 accept` rule, labelled
 NAS/Plex, sat on an address dhcpcd had long since moved. It was removed because the repo defines

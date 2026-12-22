@@ -30,6 +30,9 @@ nix develop github:<username>/nixos-config?dir=templates#node
 
 # Node.js (specific version)
 nix develop github:<username>/nixos-config?dir=templates#node_22
+
+# QA infrastructure tooling (tofu, helm, kubectl, awscli, pinned Ansible venv)
+nix develop github:<username>/nixos-config?dir=templates#qa-infra
 ```
 
 ### Project Templates (devenv-based)
@@ -213,6 +216,20 @@ lint    # clang-tidy
 - Switch to GCC (uncomment gcc/gdb, comment clang/lldb)
 - Add/remove libraries
 - Modify linter rules
+
+---
+
+### qa-infra Golden Master Shell
+
+Defined in `templates/flake.nix`. Use it from the work repository with an uncommitted `.envrc`:
+
+```bash
+use flake ~/nixos-config/templates#qa-infra --no-pure-eval
+```
+
+It provides OpenTofu, Helm, kubectl, AWS CLI v2, git, and `make` wrapped for bash. It builds a
+pinned Ansible venv and galaxy collections under `${XDG_CACHE_HOME:-$HOME/.cache}/qa-infra` on first
+use (ansible-core 2.18, Kubernetes and AWS libraries) and prepends that venv to `PATH`.
 
 ---
 

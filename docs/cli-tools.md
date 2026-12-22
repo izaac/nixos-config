@@ -37,18 +37,20 @@ provides weekly pre-compiled binary databases through Home Manager:
 
 ## Core Utility Replacements
 
-The following tools are integrated and aliased by default:
+The following tools are installed. Aliases are noted where they exist:
 
-- **`rip` (rm-improved):** A safe replacement for `rm`. Instead of immediate deletion, files are
-  moved to a temporary "shredder" directory from which they can be recovered.
-- **`bat`:** A replacement for `cat` that provides syntax highlighting and Git integration.
-- **`eza`:** A feature-rich replacement for `ls` with support for icons, color formatting, and
-  integrated Git status.
+- **`rip` (rm-improved):** Installed but not aliased. `rm` keeps its normal behavior: on Linux it is
+  the system `rm`, and on Darwin it is aliased to coreutils `rm`, so neither routes deletes through
+  `rip`. Run `rip` explicitly when you want recoverable deletion.
+- **`bat`:** Installed but not aliased. `cat` is unchanged; run `bat` directly for syntax
+  highlighting and Git integration.
+- **`eza`:** Installed; `l`, `ll`, `la`, and `lt` are aliased to eza, and `ls` keeps color and
+  directory grouping.
 - **`zoxide` (`cd`):** A smart directory jumper that learns your most-used paths to enable rapid
   navigation. Configured with `--cmd cd`, so it replaces the `cd` command.
-- **`btop`:** A graphical system monitor for real-time tracking of CPU, memory, and network usage.
+- **`btop`:** Installed; `top` is aliased to btop for real-time CPU, memory, and network usage.
 - **`yazi` (`y`):** A terminal-based file manager with high-performance image previews and intuitive
-  navigation.
+  navigation, exposed through the `y` shell wrapper.
 
 ## Nix Package Maintenance
 
@@ -91,14 +93,15 @@ nurl https://github.com/ivaaaan/smug/archive/refs/tags/v0.3.5.tar.gz
 
 ## Shell Configuration Validation
 
-Shell configuration is modularized in `home/shell/*.nix` (`functions.nix`, `init.nix`, etc.). To
-ensure changes do not introduce syntax errors that could break the login shell, use the following
-validation command:
+Shell configuration is modularized in `home/shell/*.nix`. The main interactive shell is Zsh:
+`home/shell/zsh.nix` sets `programs.zsh.initContent`, and `home/shell/functions.nix` appends the
+shell functions. To ensure changes do not introduce syntax errors that could break the login shell,
+use the following validation command:
 
 ```bash
-nix eval ".#nixosConfigurations.$(hostname).config.home-manager.users.$USER.programs.bash.initExtra" \
-  --extra-experimental-features dynamic-derivations --raw | bash -n
+nix eval ".#nixosConfigurations.$(hostname).config.home-manager.users.$USER.programs.zsh.initContent" \
+  --extra-experimental-features dynamic-derivations --raw | zsh -n
 ```
 
-This command evaluates the Nix expression, extracts the raw bash content, and pipes it through
-`bash -n` to perform a syntax check without executing the code.
+This command evaluates the Nix expression, extracts the raw Zsh content, and pipes it through
+`zsh -n` to perform a syntax check without executing the code.

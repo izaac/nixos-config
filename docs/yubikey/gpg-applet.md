@@ -1,6 +1,6 @@
 # YubiKey OpenPGP Applet Anatomy
 
-> **Last Updated**: 2026-11-21 **Hardware**: YubiKey 5.7.1 (OpenPGP applet 3.4) **Hosts**: ninja,
+> **Last Updated**: 2026-12-22 **Hardware**: YubiKey 5.7.1 (OpenPGP applet 3.4) **Hosts**: ninja,
 > Mac, snail
 
 ---
@@ -10,7 +10,7 @@
 - [YubiKey & OpenPGP Overview](README.md)
 - [Host Configuration (ninja, Mac, snail)](hosts.md)
 - [Git Commit & Tag Signing](git-signing.md)
-- [SOPS Break-Glass Decryption](sops-break-glass.md)
+- [SOPS Break-Glass Decryption (historical PGP notes)](sops-break-glass.md)
 - [Backup, Paperkey & Master Key Strip](backup-recovery.md)
 
 ---
@@ -20,9 +20,9 @@
 > **CRITICAL**: Never run `ykman openpgp reset` on card serial `27683426`. The three subkeys
 > (`54321CB1563EE61E`, `D1034A1D44262BC0`, `E5C447A6591778E2`) live **only** inside the YubiKey
 > OpenPGP applet. They were moved with `keytocard` and are not included in `~/gpg-master.asc` or the
-> `paperkey` printout. Resetting the OpenPGP applet permanently destroys all three subkeys,
-> rendering `secrets/common.yaml` undecryptable via the card until new subkeys are minted from the
-> offline master key and all SOPS files are rekeyed.
+> `paperkey` printout. Resetting the OpenPGP applet permanently destroys all three subkeys, stopping
+> Git signing with this identity until new subkeys are minted from the offline master key. SOPS
+> secrets remain unaffected because they use PQ age recipients, not the card.
 
 ---
 
@@ -31,11 +31,11 @@
 The OpenPGP smartcard specification defines three separate secrets with distinct lengths, retry
 counters, and permissions.
 
-| Credential            | Minimum Length                            | Factory Default                               | Configured Retries | What It Protects                                                                                                        | When Prompted                                                                                                       |
-| :-------------------- | :---------------------------------------- | :-------------------------------------------- | :----------------- | :---------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------ |
-| **User PIN** (`PW1`)  | **6+ characters** (6 to 127 ASCII/digits) | `123456`                                      | `10`               | Daily cryptographic operations: signing, decryption, authentication                                                     | Every `git commit`, `git tag -s`, `sops` decrypt, or `gpg --sign` / `--decrypt` (once per `gpg-agent` cache window) |
-| **Reset Code**        | **8+ characters**                         | None (unset) by default, **set on this card** | `10`               | Unblocking a locked User PIN without requiring the Admin PIN                                                            | Only inside `gpg --card-edit` -> `passwd` -> `unblock`                                                              |
-| **Admin PIN** (`PW3`) | **8+ characters** (8 to 127 ASCII/digits) | `12345678`                                    | `10`               | Card administration: `keytocard`, changing touch policy, setting KDF, resetting User PIN, modifying cardholder metadata | `gpg --edit-key` (`keytocard`), `gpg --card-edit` (`admin` commands), and `ykman openpgp keys set-touch`            |
+| Credential            | Minimum Length                            | Factory Default                               | Configured Retries | What It Protects                                                                                                                     | When Prompted                                                                                                                                            |
+| :-------------------- | :---------------------------------------- | :-------------------------------------------- | :----------------- | :----------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **User PIN** (`PW1`)  | **6+ characters** (6 to 127 ASCII/digits) | `123456`                                      | `10`               | Daily OpenPGP signing operations: Git commits and tags; card encryption/authentication are not used by current SOPS or SSH workflows | Every `git commit`, `git tag -s`, or `gpg --sign` using the OpenPGP key (once per `gpg-agent` cache window); SOPS uses PQ age and never prompts the card |
+| **Reset Code**        | **8+ characters**                         | None (unset) by default, **set on this card** | `10`               | Unblocking a locked User PIN without requiring the Admin PIN                                                                         | Only inside `gpg --card-edit` -> `passwd` -> `unblock`                                                                                                   |
+| **Admin PIN** (`PW3`) | **8+ characters** (8 to 127 ASCII/digits) | `12345678`                                    | `10`               | Card administration: `keytocard`, changing touch policy, setting KDF, resetting User PIN, modifying cardholder metadata              | `gpg --edit-key` (`keytocard`), `gpg --card-edit` (`admin` commands), and `ykman openpgp keys set-touch`                                                 |
 
 ### Why Admin Is 8+ Digits and User Is 6+ Digits
 
@@ -45,7 +45,8 @@ into an Admin PIN prompt, the applet immediately rejects it (or decrements the A
 
 ### The Golden Rule of PIN Prompts
 
-- **`gpg` sign, decrypt, and ssh-auth always want the User PIN.**
+- **`gpg` sign and decrypt always want the User PIN.** GPG SSH authentication is disabled in the
+  current config, so SSH uses FIDO2 keys instead.
 - **`ykman openpgp ...` and `gpg` `keytocard` / `card-edit` admin actions always want the Admin
   PIN.**
 
@@ -60,11 +61,11 @@ remaining attempts at any time with `gpg --card-status` (`PIN retry counter : 10
 The OpenPGP applet provides exactly three key slots. Each slot is wired to a fixed cryptographic
 capability:
 
-| Slot       | OpenPGP Role           | Capability                         | Subkey ID          | Full Fingerprint                           | Created      | Expires      |
-| :--------- | :--------------------- | :--------------------------------- | :----------------- | :----------------------------------------- | :----------- | :----------- |
-| **Slot 1** | Signature (`sig`)      | `[S]` Sign commits, tags, files    | `54321CB1563EE61E` | `78646A6070F607A2E3B7F21754321CB1563EE61E` | `2026-11-21` | `2028-11-20` |
-| **Slot 2** | Encryption (`dec`)     | `[E]` Decrypt SOPS secrets & files | `D1034A1D44262BC0` | `F75D7454EBD98675753B0813D1034A1D44262BC0` | `2026-11-21` | `2028-11-20` |
-| **Slot 3** | Authentication (`aut`) | `[A]` Authenticate (SSH / PAM)     | `E5C447A6591778E2` | `DC3A22E8DD269142CA474ABCE5C447A6591778E2` | `2026-11-21` | `2028-11-20` |
+| Slot       | OpenPGP Role           | Capability                                                           | Subkey ID          | Full Fingerprint                           | Created      | Expires      |
+| :--------- | :--------------------- | :------------------------------------------------------------------- | :----------------- | :----------------------------------------- | :----------- | :----------- |
+| **Slot 1** | Signature (`sig`)      | `[S]` Sign commits, tags, files                                      | `54321CB1563EE61E` | `78646A6070F607A2E3B7F21754321CB1563EE61E` | `2026-11-21` | `2028-11-20` |
+| **Slot 2** | Encryption (`dec`)     | `[E]` Encryption (historical for SOPS; card is not a SOPS recipient) | `D1034A1D44262BC0` | `F75D7454EBD98675753B0813D1034A1D44262BC0` | `2026-11-21` | `2028-11-20` |
+| **Slot 3** | Authentication (`aut`) | `[A]` Authentication (unused; GPG SSH support disabled)              | `E5C447A6591778E2` | `DC3A22E8DD269142CA474ABCE5C447A6591778E2` | `2026-11-21` | `2028-11-20` |
 
 ---
 
@@ -85,11 +86,11 @@ silent background operations by malware even after the User PIN is cached by `gp
 
 ### Configured Values on Card `27683426`
 
-| Slot               | Role           | Configured Policy | Rationale                                                                                                |
-| :----------------- | :------------- | :---------------- | :------------------------------------------------------------------------------------------------------- |
-| **Slot 1 (`sig`)** | Signature      | `cached`          | A single touch covers burst operations such as `git rebase` or signing a commit + tag within 15 seconds. |
-| **Slot 2 (`dec`)** | Encryption     | `on`              | Every SOPS or file decryption demands an explicit physical touch; no 15-second reuse window.             |
-| **Slot 3 (`aut`)** | Authentication | `cached`          | Prevents repeated touch prompts during rapid authentication handshakes within 15 seconds.                |
+| Slot               | Role           | Configured Policy | Rationale                                                                                                                             |
+| :----------------- | :------------- | :---------------- | :------------------------------------------------------------------------------------------------------------------------------------ |
+| **Slot 1 (`sig`)** | Signature      | `cached`          | A single touch covers burst operations such as `git rebase` or signing a commit + tag within 15 seconds.                              |
+| **Slot 2 (`dec`)** | Encryption     | `on`              | Retained card policy: any OpenPGP decryption with this slot requires a physical touch. Current SOPS decryption does not use the card. |
+| **Slot 3 (`aut`)** | Authentication | `cached`          | Prevents repeated touch prompts during rapid authentication handshakes within 15 seconds.                                             |
 
 ### Commands to Set and Inspect Touch Policy
 

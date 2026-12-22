@@ -1,6 +1,6 @@
 # YubiKey & OpenPGP Architecture
 
-> **Last Updated**: 2026-11-21 **Hardware**: YubiKey 5.7.1 (OpenPGP applet 3.4) **Hosts**: ninja,
+> **Last Updated**: 2026-12-22 **Hardware**: YubiKey 5.7.1 (OpenPGP applet 3.4) **Hosts**: ninja,
 > Mac, snail
 
 ---
@@ -11,7 +11,7 @@
 - [Host Configuration (ninja, Mac, snail)](hosts.md)
 - [Git Commit & Tag Signing](git-signing.md)
 - [SSH Keys on Hardware](ssh-keys.md)
-- [SOPS Break-Glass Decryption](sops-break-glass.md)
+- [SOPS Break-Glass Decryption (historical PGP notes)](sops-break-glass.md)
 - [Backup, Paperkey & Master Key Strip](backup-recovery.md)
 - [Secrets Overview](../secrets.md)
 - [Security & Hardening](../security.md)
@@ -22,20 +22,24 @@
 
 This documentation set covers the hardware-backed OpenPGP and U2F setup built around a single
 YubiKey 5 (firmware 5.7.1, serial `27683426`, OpenPGP applet 3.4). The card holds three dedicated
-RSA-4096 subkeys for daily signing, decryption, and authentication, plus a PAM U2F credential for
-local workstation login and privilege escalation.
+RSA-4096 subkeys created for signing, decryption, and authentication, plus a PAM U2F credential for
+local workstation login and privilege escalation. Current workflows use the OpenPGP applet for Git
+commit and tag signing only; SOPS uses post-quantum age recipients and SSH uses FIDO2 keys.
 
 The architecture satisfies four operational goals:
 
-1. **Hardware-isolated daily operations**: Commit signing, tag signing, and secret decryption
-   require physical presence (capacitive touch) and the card User PIN. Subkey private material
-   cannot be exported from the YubiKey.
+1. **Hardware-isolated Git signing**: Commit signing and tag signing require physical presence
+   (capacitive touch) and the card User PIN. Subkey private material cannot be exported from the
+   YubiKey. The encryption and authentication subkeys remain on the card but are not used by current
+   SOPS or SSH workflows.
 2. **Unattended NixOS boot**: Host activation on `ninja` decrypts `secrets/common.yaml` via the host
    PQ age key (`/var/lib/sops-nix/key.txt`, ML-KEM-768 + X25519). The YubiKey is never required at
    boot.
-3. **Break-glass secret recovery**: Every SOPS secret file is encrypted to the YubiKey encryption
-   subkey in addition to the host and user `age` keys. If all workstations are lost, the YubiKey
-   plus a `git clone` of this repository recovers every secret.
+3. **Break-glass secret recovery**: Every SOPS secret file is encrypted to the current PQ age
+   recipients in `.sops.yaml` (`*user_ninja_pq`, `*user_mac_pq`, `*host_ninja_pq`). If all
+   workstations are lost, an offline copy of a PQ age identity kept with the offline backups
+   recovers every secret. The PGP SOPS break-glass design was removed in the 2026-12-06 PQ cutover;
+   see [sops-break-glass.md](sops-break-glass.md) for its historical record.
 4. **Offline master identity**: The primary certification key (`escESCA`) is backed up to paper
    (`paperkey`) and to the offline keypad drive. The live copy was stripped from `ninja` on
    2026-11-21, so the keyring holds only card stubs.
@@ -44,14 +48,14 @@ The architecture satisfies four operational goals:
 
 ## Threat Model
 
-| Asset                                  | Where It Lives                                                                | Protected By                                        | Impact If Compromised                                                                                                                      |
-| :------------------------------------- | :---------------------------------------------------------------------------- | :-------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------- |
-| **Primary Key (`33AB684C`)**           | Offline keypad drive plus `paperkey` printout; local copy shredded 2026-11-21 | Passphrase + physical safe                          | Attacker can mint or revoke subkeys, add UIDs, or forge identity certifications. Cannot decrypt SOPS secrets wrapped to subkey `44262BC0`. |
-| **Signing Subkey (`563EE61E`)**        | YubiKey Slot 1 (Signature)                                                    | User PIN (6+ digits) + touch (`cached` 15s)         | None unless physical card and User PIN are both stolen. Used for Git commits and tags.                                                     |
-| **Encryption Subkey (`44262BC0`)**     | YubiKey Slot 2 (Encryption)                                                   | User PIN (6+ digits) + touch (`on` every operation) | Decrypts `secrets/common.yaml` and any PGP-encrypted payload. Requires physical card, User PIN, and one physical touch per decryption.     |
-| **Authentication Subkey (`591778E2`)** | YubiKey Slot 3 (Authentication)                                               | User PIN (6+ digits) + touch (`cached` 15s)         | SSH / GPG authentication where configured. Requires physical card, User PIN, and touch.                                                    |
-| **PAM U2F Credential**                 | YubiKey FIDO2/U2F applet (`~/.config/Yubico/u2f_keys`)                        | Physical touch (`control=sufficient`, no PIN)       | Local console/greeter login (`greetd`, `login`) and `sudo` on `ninja` when physically plugged in.                                          |
-| **Host & User `age` Keys**             | `/etc/ssh/ssh_host_ed25519_key`, `~/.config/sops/age/keys.txt`                | LUKS / FileVault + filesystem permissions (`0600`)  | Decrypts SOPS secrets without touch. Rotated via `.sops.yaml` and `sops updatekeys` if a machine is lost.                                  |
+| Asset                                  | Where It Lives                                                                | Protected By                                        | Impact If Compromised                                                                                                                                                             |
+| :------------------------------------- | :---------------------------------------------------------------------------- | :-------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Primary Key (`33AB684C`)**           | Offline keypad drive plus `paperkey` printout; local copy shredded 2026-11-21 | Passphrase + physical safe                          | Attacker can mint or revoke subkeys, add UIDs, or forge identity certifications. No current SOPS exposure; the key has not been a SOPS recipient since the 2026-12-06 PQ cutover. |
+| **Signing Subkey (`563EE61E`)**        | YubiKey Slot 1 (Signature)                                                    | User PIN (6+ digits) + touch (`cached` 15s)         | None unless physical card and User PIN are both stolen. Used for Git commits and tags.                                                                                            |
+| **Encryption Subkey (`44262BC0`)**     | YubiKey Slot 2 (Encryption)                                                   | User PIN (6+ digits) + touch (`on` every operation) | Historical PGP SOPS break-glass key only. Not a recipient of current SOPS files; no current SOPS decrypts with it. Requires card, PIN, and touch for any OpenPGP use.             |
+| **Authentication Subkey (`591778E2`)** | YubiKey Slot 3 (Authentication)                                               | User PIN (6+ digits) + touch (`cached` 15s)         | Unused by current SSH workflows (`services.gpg-agent.enableSshSupport = false`); SSH uses FIDO2 `ed25519-sk` credentials. Requires card, PIN, and touch for any OpenPGP use.      |
+| **PAM U2F Credential**                 | YubiKey FIDO2/U2F applet (`~/.config/Yubico/u2f_keys`)                        | Physical touch (`control=sufficient`, no PIN)       | Local console/greeter login (`greetd`, `login`) and `sudo` on `ninja` when physically plugged in.                                                                                 |
+| **Host & User `age` Keys**             | `/var/lib/sops-nix/key.txt`, `~/.config/sops/age/keys.txt`                    | LUKS / FileVault + filesystem permissions (`0600`)  | Decrypts SOPS secrets without touch or YubiKey. Rotated via `.sops.yaml` `*_pq` recipients and `sops updatekeys` if a machine is lost.                                            |
 
 ---
 
@@ -113,8 +117,8 @@ The architecture satisfies four operational goals:
 └───────────┬───────────┘      └───────────┬───────────┘      └───────────┬───────────┘
             │                              │                              │
             ▼                              ▼                              ▼
-  Git commits & tags             SOPS break-glass               Authentication
-  (commit 285f746...)            (secrets/common.yaml)          workflows
+  Git commits & tags             Historical PGP SOPS          Unused (GPG SSH off)
+  (commit 285f746...)            (removed in PQ cutover)      (FIDO2 used instead)
 ```
 
 1. **Card Operations ([gpg-applet.md](gpg-applet.md))**: The three subkeys were moved into the
@@ -131,10 +135,12 @@ The architecture satisfies four operational goals:
 3. **Git Signing ([git-signing.md](git-signing.md))**: Git is configured with
    `user.signingkey = 0x3183124333AB684C` and `commit.gpgsign = true`. GnuPG automatically selects
    the card-resident signing subkey `54321CB1563EE61E`.
-4. **SOPS Break-Glass ([sops-break-glass.md](sops-break-glass.md))**: `.sops.yaml` places
+4. **SOPS Break-Glass ([sops-break-glass.md](sops-break-glass.md))**: Current SOPS files use
    `*user_ninja_pq`, `*user_mac_pq`, and `*host_ninja_pq` inside a single `key_groups` entry
    (boolean OR). Boot uses `/var/lib/sops-nix/key.txt` silently; emergency recovery uses an offline
-   copy of a PQ identity kept with the offline backups.
+   copy of a PQ identity kept with the offline backups. The YubiKey PGP recipient was removed in the
+   2026-12-06 PQ cutover, so the PGP break-glass material in that document is historical and the
+   YubiKey is not a SOPS recipient.
 5. **Backups & Primary Key Strip ([backup-recovery.md](backup-recovery.md))**: The primary secret
    key is exported to `~/gpg-master.asc` (passphrase-protected, `0600`) and printed on paper via
    `paperkey` (89 lines, 2 pages, verified via round-trip restore). Once copied to an offline flash
@@ -144,17 +150,17 @@ The architecture satisfies four operational goals:
 
 ## Implementation Status (2026-11-21)
 
-| Task                                                                          | Status   | Notes                                                                          |
-| :---------------------------------------------------------------------------- | :------- | :----------------------------------------------------------------------------- |
-| Mint RSA-4096 `[S]`, `[E]`, `[A]` subkeys (expiry `2028-11-20`)               | **Done** | Created `2026-11-21` under primary `33AB684C`                                  |
-| Move subkeys to YubiKey 5.7.1 (`27683426`) via `keytocard`                    | **Done** | Slots 1, 2, 3 populated and verified                                           |
-| Configure PINs, Reset Code, retries (`10/10/10`), and touch policies          | **Done** | `sig=cached`, `dec=on`, `aut=cached`                                           |
-| Fix `ninja` CCID contention (`disable-ccid = true` in `home/dev.nix`)         | **Done** | Committed in `285f746`                                                         |
-| Add YubiKey to `.sops.yaml` and re-encrypt `secrets/common.yaml`              | **Done** | Wrapped to subkey `D1034A1D44262BC0` (commit `285f746`)                        |
-| Configure Slackware host `snail` (`pcscd` + Polkit rule + `pinentry-tty`)     | **Done** | Tested over SSH with `gpg --card-status` and test sign                         |
-| Publish updated public key (with subkeys) to GitHub and `keys.openpgp.org`    | **Done** | UID email verification completed                                               |
-| Print 2-page `paperkey` backup and verify round-trip restore                  | **Done** | 89 lines printed and tested in a scratch `GNUPGHOME`                           |
-| Export `~/gpg-master.asc` and `~/gpg-revoke.asc` (`chmod 600`)                | **Done** | Currently on `ninja` home directory                                            |
-| Refresh stale key on `keyserver.ubuntu.com`                                   | **Done** | Now serves all three subkeys                                                   |
-| Copy `~/gpg-master.asc`, `~/gpg-revoke.asc`, `pub.asc` to offline flash drive | **Done** | Stored on the keypad drive                                                     |
-| Strip live primary secret key (`gpg --delete-secret-keys`) from `ninja`       | **Done** | 2026-11-21, verified: `sec#` plus three `ssb>` stubs, SIGN_OK, sops decrypt OK |
+| Task                                                                          | Status         | Notes                                                                                                   |
+| :---------------------------------------------------------------------------- | :------------- | :------------------------------------------------------------------------------------------------------ |
+| Mint RSA-4096 `[S]`, `[E]`, `[A]` subkeys (expiry `2028-11-20`)               | **Done**       | Created `2026-11-21` under primary `33AB684C`                                                           |
+| Move subkeys to YubiKey 5.7.1 (`27683426`) via `keytocard`                    | **Done**       | Slots 1, 2, 3 populated and verified                                                                    |
+| Configure PINs, Reset Code, retries (`10/10/10`), and touch policies          | **Done**       | `sig=cached`, `dec=on`, `aut=cached`                                                                    |
+| Fix `ninja` CCID contention (`disable-ccid = true` in `home/dev.nix`)         | **Done**       | Committed in `285f746`                                                                                  |
+| Add YubiKey to `.sops.yaml` and re-encrypt `secrets/common.yaml`              | **Historical** | PGP recipient removed in 2026-12-06 PQ cutover; current SOPS uses `*_pq` age recipients only            |
+| Configure Slackware host `snail` (`pcscd` + Polkit rule + `pinentry-tty`)     | **Done**       | Tested over SSH with `gpg --card-status` and test sign                                                  |
+| Publish updated public key (with subkeys) to GitHub and `keys.openpgp.org`    | **Done**       | UID email verification completed                                                                        |
+| Print 2-page `paperkey` backup and verify round-trip restore                  | **Done**       | 89 lines printed and tested in a scratch `GNUPGHOME`                                                    |
+| Export `~/gpg-master.asc` and `~/gpg-revoke.asc` (`chmod 600`)                | **Done**       | Currently on `ninja` home directory                                                                     |
+| Refresh stale key on `keyserver.ubuntu.com`                                   | **Done**       | Now serves all three subkeys                                                                            |
+| Copy `~/gpg-master.asc`, `~/gpg-revoke.asc`, `pub.asc` to offline flash drive | **Done**       | Stored on the keypad drive                                                                              |
+| Strip live primary secret key (`gpg --delete-secret-keys`) from `ninja`       | **Done**       | 2026-11-21, verified: `sec#` plus three `ssb>` stubs, SIGN_OK; PGP sops check was before the PQ cutover |

@@ -1,6 +1,6 @@
 # Hardware Configuration - plex
 
-> **Last Updated**: 2026-09-06 **System**: PELADN Intel N100 Mini PC **OS**: NixOS 26.11
+> **Last Updated**: 2026-12-22 **System**: PELADN Intel N100 Mini PC **OS**: NixOS 26.11
 
 ---
 
@@ -29,10 +29,13 @@
 No LUKS on this host. No disk swap partition; ZRAM provides swap (see
 `modules/core/performance.nix`).
 
-### Media storage (rclone)
+### Media storage (rclone + mergerfs)
 
-Media lives on a crypt remote mounted at `/srv/media` by the `rclone-ul-crypt.service` unit defined
-in `hosts/plex/configuration.nix`.
+Two mount layers sit under `/srv`: the crypt remote `ul-crypt:` is mounted at `/srv/media-remote` by
+`rclone-ul-crypt.service` (defined in `hosts/plex/configuration.nix`), and `mergerfs-media.service`
+(defined in `hosts/plex/media-stack.nix`) unions `/var/lib/media-staging/local` with
+`/srv/media-remote` at `/srv/media`. Plex reads the `/srv/media` union only. New files land in local
+staging first; `media-mover.service` uploads them to `ul-crypt:` and refreshes rclone's VFS cache.
 
 `ul-crypt:` is the alias used for the offsite media provider throughout this repo. It is a `crypt`
 remote wrapping the provider's own remote, so filenames and contents are encrypted client-side and
@@ -56,16 +59,18 @@ during a library scan, which is where most of the host's I/O pressure came from.
 entries are still fetched; the work is only spread across more directories. A flat library root is
 also what Plex's own naming guide expects. The fix is cache tuning, not reorganisation:
 
-| Flag                            | Value          | Why                                                   |
-| ------------------------------- | -------------- | ----------------------------------------------------- |
-| `--dir-cache-time`              | `72h`          | Default 5m meant re-listing 6300 entries continuously |
-| `--attr-timeout`                | `72h`          | Default 1s; Plex stats every file it scans            |
-| `--vfs-cache-mode`              | `full`         | Needed for seeking during playback                    |
-| `--vfs-cache-max-size` / `-age` | `60G` / `168h` | Bounded against the 233G root                         |
-| `--buffer-size`                 | `64M`          | In-memory read-ahead per open file                    |
-| `--vfs-read-chunk-size` / limit | `2M` / `2G`    | Small first chunks, doubling up to the 2G limit       |
-| `--vfs-read-ahead`              | `256M`         | Extra read-ahead for sequential playback              |
-| `--rc` on `127.0.0.1:5572`      |                | Lets the dir cache be refreshed on demand, see below  |
+| Flag                                           | Value         | Why                                                                            |
+| ---------------------------------------------- | ------------- | ------------------------------------------------------------------------------ |
+| `--dir-cache-time`                             | `72h`         | Default 5m re-listed 6300 entries continuously                                 |
+| `--attr-timeout`                               | `72h`         | Default 1s; Plex stats every file it scans                                     |
+| `--vfs-cache-mode`                             | `full`        | Needed for seeking during playback                                             |
+| `--vfs-cache-max-size` / `--vfs-cache-max-age` | `20G` / `12h` | Capped at 20G on the 233G root; cache entries expire after 12h                 |
+| `--vfs-cache-min-free-space`                   | `45G`         | rclone auto-purges when root free space drops below 45G                        |
+| `--vfs-cache-poll-interval`                    | `1m`          | How often the VFS cache is polled                                              |
+| `--buffer-size`                                | `64M`         | In-memory read-ahead per open file                                             |
+| `--vfs-read-chunk-size` / limit                | `32M` / `1G`  | 32M chunks reduce round trips, doubling up to the 1G limit                     |
+| `--vfs-read-ahead`                             | `64M`         | Extra sequential read-ahead; bounds SSD cache write amplification in full mode |
+| `--rc` on `127.0.0.1:5572`                     |               | Loopback control socket lets the dir cache be refreshed on demand              |
 
 #### Refreshing after an upload
 
@@ -138,16 +143,28 @@ forwarding), loose reverse-path filtering, and UDP GRO offload on `enp1s0`. It k
 
 ## Services
 
-| Service             | State   | Purpose                                      |
-| ------------------- | ------- | -------------------------------------------- |
-| `plex`              | active  | Media server, runs as `izaac`, firewall open |
-| `rclone-ul-crypt`   | active  | Mounts `ul-crypt:` at `/srv/media` on boot   |
-| `tailscaled`        | active  | Remote access, subnet router                 |
-| `tailscale-udp-gro` | active  | UDP GRO offload on `enp1s0` for forwarding   |
-| openssh             | enabled | LAN + tailnet admin access                   |
+| Service             | State           | Purpose                                                             |
+| ------------------- | --------------- | ------------------------------------------------------------------- |
+| `plex`              | active          | Media server, runs as `izaac`, firewall open                        |
+| `rclone-ul-crypt`   | active          | Mounts `ul-crypt:` at `/srv/media-remote` on boot                   |
+| `mergerfs-media`    | active          | Unions local staging and `/srv/media-remote` at `/srv/media`        |
+| `media-mover`       | timer every 30m | Uploads local staging to `ul-crypt:` and refreshes rclone VFS cache |
+| `tailscaled`        | active          | Remote access, subnet router                                        |
+| `tailscale-udp-gro` | active          | UDP GRO offload on `enp1s0` for forwarding                          |
+| openssh             | enabled         | LAN + tailnet admin access                                          |
 
-Deliberately off on this headless host (overridden in `hosts/plex/configuration.nix`): desktop,
-gaming, virtualization/podman, printing, sops-nix, flatpak.
+Media stack services in `hosts/plex/media-stack.nix`:
+
+- Podman is enabled with the OCI containers backend and netavark using nftables directly. The
+  declared containers are `gluetun` (publishes TCP 8080 for the qBittorrent WebUI), `qbittorrent`
+  (shares gluetun's network namespace), and `flaresolverr` (port 8191); all are declared with
+  `autoStart = false` and started on demand. The firewall opens TCP 8080 and 8191 for them.
+- Sonarr, Radarr, and Prowlarr run natively, enabled with firewall access and on-demand
+  (`wantedBy = []`), so they do not start at boot. Radarr and Sonarr wait on `mergerfs-media` and
+  the qBittorrent container when started.
+
+Deliberately off on this headless host (via `modules/profiles/server.nix` and host overrides):
+desktop, gaming, printing, sops-nix, flatpak.
 
 ### Plex Media Server package
 
@@ -494,7 +511,8 @@ Activation alone does not restart long-running units, so restart them afterwards
 ssh plex "sudo systemctl restart rclone-ul-crypt plex"
 ```
 
-Order matters: `rclone-ul-crypt` has to bring up `/srv/media` before Plex starts reading it.
+Order matters: `rclone-ul-crypt` brings up `/srv/media-remote`, `mergerfs-media` unions it at
+`/srv/media`, and Plex starts reading `/srv/media` only after that union is up.
 
 ---
 

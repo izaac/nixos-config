@@ -1,11 +1,13 @@
 # SOPS Break-Glass Decryption with YubiKey
 
 > **STATUS (2026-12-06): historical for sops.** The PGP recipient was removed from all sops files in
-> the Phase 3 PQ cutover. Sops break-glass is now an offline copy of a PQ age identity (one of the
-> three `age1pq1` recipients, kept with the offline backups; test with
-> `SOPS_AGE_KEY_FILE=<offline-pq-key> sops -d secrets/common.yaml`). The YubiKey remains the git
-> signing key, so the procedures below still apply to signing. **Last Updated**: 2026-11-21
-> **Hardware**: YubiKey 5.7.1 (OpenPGP applet 3.4) **Hosts**: ninja, Mac, snail
+> the Phase 3 PQ cutover. All sections below are historical PGP SOPS material. Sops break-glass is
+> now an offline copy of a PQ age identity (one of the three `age1pq1` recipients, kept with the
+> offline backups; test with `SOPS_AGE_KEY_FILE=<offline-pq-key> sops -d secrets/common.yaml`). See
+> [Secret Management with sops-nix](../secrets.md) for the current PQ model and status. The YubiKey
+> remains the Git signing key; see [Git Commit & Tag Signing](git-signing.md) for current signing
+> instructions. **Last Updated**: 2026-12-22 **Hardware**: YubiKey 5.7.1 (OpenPGP applet 3.4)
+> **Hosts**: ninja, Mac, snail
 
 ---
 
@@ -20,7 +22,15 @@
 
 ---
 
-## Why the YubiKey Is a SOPS Recipient
+> **HISTORICAL WARNING:** Everything from here down describes the former PGP SOPS setup. The YubiKey
+> is no longer a SOPS recipient and was removed from all sops files in the Phase 3 PQ cutover. Do
+> not follow these PGP procedures as current instructions. See
+> [Secret Management with sops-nix](../secrets.md) for the current PQ age model and
+> [Git Commit & Tag Signing](git-signing.md) for the YubiKey's current Git signing role.
+
+---
+
+## Why the YubiKey Was a SOPS Recipient (Historical)
 
 NixOS hosts using `sops-nix` must be able to reboot unattended without a human standing by to type a
 PIN or touch a YubiKey. At the same time, relying solely on the machine-local host age key
@@ -56,7 +66,7 @@ simultaneously).
   data key into Shamir shares requiring **both** an `age` key **and** the YubiKey physical touch on
   every boot. That breaks unattended NixOS activation.
 
-### Actual `.sops.yaml` Configuration
+### Historical `.sops.yaml` Configuration (PGP Removed)
 
 ```yaml
 keys:
@@ -190,7 +200,7 @@ The line `keyid D1034A1D44262BC0` proves the SOPS data key is wrapped to YubiKey
 
 ---
 
-## Testing Break-Glass Decryption (Simulating Total Age Key Loss)
+## Historical PGP Procedure: Testing Break-Glass Decryption (Simulating Total Age Key Loss)
 
 To prove the YubiKey can decrypt `secrets/common.yaml` on its own without any `age` key present:
 
@@ -210,7 +220,7 @@ What happens:
 
 ---
 
-## Disaster Recovery Matrix
+## Historical PGP Disaster Recovery Matrix
 
 > **Plain Rule**: The `paperkey` printout and `~/gpg-master.asc` hold the **primary certification
 > key (`33AB684C`) only**. They do **not** contain the encryption subkey (`D1034A1D44262BC0`).

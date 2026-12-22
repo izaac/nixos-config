@@ -18,7 +18,7 @@
 - [OpenPGP Applet Anatomy](yubikey/gpg-applet.md)
 - [Host Configuration (ninja, Mac, snail)](yubikey/hosts.md)
 - [Git Commit & Tag Signing](yubikey/git-signing.md)
-- [SOPS Break-Glass Decryption](yubikey/sops-break-glass.md)
+- [SOPS Break-Glass Decryption (current PQ status, historical PGP runbook)](yubikey/sops-break-glass.md)
 - [Backup, Paperkey & Master Key Strip](yubikey/backup-recovery.md)
 - [SSH Keys on Hardware](yubikey/ssh-keys.md)
 
@@ -33,8 +33,8 @@ The system uses modular host role profiles (`modules/profiles/`):
 - **Laptop** (`modules/profiles/laptop.nix`): Shared power management, TLP, thermald, battery
   thresholds, and backlight controls (no host currently uses it).
 
-Adding a new host requires only a `hosts/<name>/` directory with a `system.nix` file. See
-[Adding a New Host](adding-a-host.md) for the full guide.
+Adding a new host requires a `hosts/<name>/` directory with both `system.nix` and
+`configuration.nix`. See [Adding a New Host](adding-a-host.md) for the full guide.
 
 ## Tools & Workflows
 
@@ -44,6 +44,7 @@ Adding a new host requires only a `hosts/<name>/` directory with a `system.nix` 
 - [Niri Compositor](niri.md)
 - [ashell Desktop Shell](ashell.md)
 - [Kitty Terminal](kitty.md)
+- [Yazi Keybindings](yazi.md)
 - [tmux (terminal multiplexer)](tmux.md)
 - [Kitty + tmux integration](kitty-tmux.md)
 - [Alacritty + Zellij (Mac POC)](alacritty-zellij.md)
@@ -55,6 +56,7 @@ Adding a new host requires only a `hosts/<name>/` directory with a `system.nix` 
 - [Transmission VPN](transmission-vpn.md)
 - [Shared Drive on snail (rclone)](snail-rclone.md)
 - [snail Desktop Session (SDDM, Plasma, Flatpak)](snail-desktop.md)
+- [Development Environment Templates](../templates/README.md)
 
 ## Agent Instructions
 

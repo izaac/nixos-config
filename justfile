@@ -45,7 +45,7 @@ fmt:
 
 # Ghost Cave (VM with Disko)
 vm:
-        nix build .#nixosConfigurations.ninja.config.system.build.vmWithDisko --no-link --print-out-paths
+        nix build .#nixosConfigurations.ninja.config.system.build.vmWithDisko --print-out-paths
         # To run: ./result/bin/run-ninja-vm
 
 # Run the standalone LUKS-root + nixos-init VM tests

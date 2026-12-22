@@ -10,8 +10,8 @@ repo consumed as a flake input.
 - **DM:** [tuigreet](https://github.com/tuigreet/tuigreet) (greetd) with YubiKey U2F
 - **Compositor:** [Niri](https://github.com/YaLTeR/niri) (scrollable-tiling Wayland), native nixpkgs
   module
-- **Shell of the desktop:** [ashell](https://github.com/MalpenZibo/ashell) on every Linux host (bar,
-  control center, notifications, OSD; Rust + iced), with fuzzel, swaylock, swayidle,
+- **Shell of the desktop:** [ashell](https://github.com/MalpenZibo/ashell) on the `ninja` Niri
+  desktop (bar, control center, notifications, OSD; Rust + iced), with fuzzel, swaylock, swayidle,
   [stash](https://github.com/NotAShelf/stash) filling the gaps.
 - **File manager:** Luciole (+ file-roller, ffmpegthumbnailer)
 - **Theme:** App colors are Catppuccin Mocha Blue, system-wide via
@@ -24,8 +24,9 @@ repo consumed as a flake input.
 - **Editor:** LazyVim (Neovim distribution)
 - **Security:** dbus-broker, sops-nix + age, YubiKey (U2F), pinned binary caches
 - **Gaming:** Steam, Lutris, Bottles, GameMode, sched-ext
-- **Kernel (ninja):** stock nixpkgs `linux_testing`, prebuilt from the cache; XanMod as fallback.
-  The older `-march=native` + 1000Hz custom build lives in git history, see `hosts/ninja/kernel.nix`
+- **Kernel (ninja):** stock nixpkgs `linux_latest`, prebuilt from the cache; `linux_testing` and
+  XanMod are rollback options only. The older `-march=native` + 1000Hz custom build lives in git
+  history, see `hosts/ninja/kernel.nix`
 
 ## Structure
 
@@ -44,7 +45,10 @@ home/              # Home Manager modules (per-app .nix files)
   shell/           # Split shell config (aliases, functions, packages)
 users/             # Per-user profile composition
 overlays/          # Package overrides
-secrets.yaml       # SOPS-encrypted secrets
+.sops.yaml         # SOPS recipients and creation rules
+secrets/
+  common.yaml      # SOPS-encrypted shared secrets
+  rclone.yaml      # SOPS-encrypted rclone/ul-crypt credentials
 docs/              # Human-readable documentation
 ```
 

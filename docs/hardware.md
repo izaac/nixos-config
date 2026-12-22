@@ -1,6 +1,6 @@
 # Hardware Configuration - ninja
 
-> **Last Updated**: 2026-11-19 **System**: ASUS ROG STRIX X670E-F GAMING WIFI **OS**: NixOS 26.11
+> **Last Updated**: 2026-12-22 **System**: ASUS ROG STRIX X670E-F GAMING WIFI **OS**: NixOS 26.11
 
 ---
 
@@ -443,20 +443,21 @@ again. Do not chase kernel parameters, bolt, or NVM updates for that symptom.
 ```nix
 boot.kernelModules = [
   "kvm-amd"           # CPU virtualization
-  "nct6775"           # Motherboard sensors  Required
-  "xe"                # Intel Arc GPU driver (in-tree; also loaded in initrd)
+  "nct6775"           # Motherboard sensors (in-kernel module)
+  "ntsync"            # NT synchronization primitives
 ];
 
-boot.extraModulePackages = [
-  config.boot.kernelPackages.nct6775  # Out-of-tree sensor module
-];
+# No out-of-tree module packages.
+boot.extraModulePackages = [];
 ```
 
 ### Important Notes
 
-- **nct6775** module is essential for fan monitoring and control
+- **nct6775** is an in-kernel module loaded through `boot.kernelModules`; no out-of-tree package is
+  needed
 - Module must be loaded before ACPI WMI (motherboard-specific)
-- GPU uses the upstream in-tree `xe` driver (`i915` does not bind Battlemage)
+- GPU uses the upstream in-tree `xe` driver (`i915` does not bind Battlemage), loaded in initrd by
+  the nixos-hardware `common-gpu-intel` module (`hardware.intelgpu.driver = "xe"`)
 
 ---
 
@@ -471,7 +472,7 @@ boot.extraModulePackages = [
 ### Memory
 
 - **Transparent Hugepages**: `madvise` (on-demand)
-- **ZRAM**: 64GB compressed swap (priority 5)
+- **ZRAM**: 64GB compressed swap (priority 100)
 
 ### Storage
 

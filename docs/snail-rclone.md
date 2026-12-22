@@ -1,6 +1,6 @@
 # Shared Drive on snail (rclone ul-crypt)
 
-> **Last Updated**: 2026-11-21 **Host**: snail (Slackware 15.0-current, no systemd) **Remote**:
+> **Last Updated**: 2026-12-22 **Host**: snail (Slackware 15.0-current, no systemd) **Remote**:
 > `ul-crypt:` (ulozto, encrypted)
 
 snail gets the same shared-drive workflow as `ninja`, but not the same implementation. `ninja` runs
@@ -76,9 +76,14 @@ snail's root filesystem is **not encrypted** (`ext4` on `nvme0n1p2`, no LUKS). A
 of the rclone config therefore hands the crypt keys to anyone who takes the disk or pulls the drive.
 
 With no `~/.config/rclone/rclone.conf` present, `ulc mount` decrypts `~/.config/ul/rclone.yaml` with
-`sops` (card inserted, PIN and touch) into `/dev/shm/ul-rclone.conf`, mode `0600`, and keeps it for
-the lifetime of the mount. Every follow-up command (`ulc ls`, `ulc cp`, and so on) reuses that file,
-so the cost is one PIN and one touch per mount, not per command. `ul-umount` shreds it.
+`sops` into `/dev/shm/ul-rclone.conf`, mode `0600`, and keeps it for the lifetime of the mount.
+Every follow-up command (`ulc ls`, `ulc cp`, and so on) reuses that file, so there is one decrypt
+per mount, not per command. `ul-umount` shreds it.
+
+The YubiKey is not a SOPS recipient. `sops` needs an authorized PQ age identity on snail, either at
+`~/.config/sops/age/keys.txt` or supplied through `SOPS_AGE_KEY_FILE` pointing at an offline copy.
+Prefer offline media on snail's unencrypted root filesystem, and no card touch or GPG pinentry is
+involved.
 
 Commands run without a mount decrypt into a throwaway `/dev/shm` file and shred it on exit, because
 there is nothing to keep it for.
@@ -89,8 +94,9 @@ unmount time.
 `/dev/shm` is tmpfs, so this never reaches the disk. snail has only zram swap, no disk swap, so it
 cannot be swapped out either.
 
-Requirements: `sops` binary (static release to `/usr/local/bin/sops`) and the YubiKey with `dec`
-touch policy. Over SSH, export `GPG_TTY=$(tty)` first so pinentry-tty can prompt.
+Requirements: the `sops` binary (static release to `/usr/local/bin/sops`) and an authorized PQ age
+identity available to `sops` (`~/.config/sops/age/keys.txt` or `SOPS_AGE_KEY_FILE`). The YubiKey is
+used only for Git signing and is not needed for SOPS decryption.
 
 ### Persistent (convenient, weaker)
 
@@ -138,14 +144,14 @@ and a typo would be expensive.
 
 ## Troubleshooting
 
-| Symptom                                                 | Cause                                                   | Fix                                                                   |
-| :------------------------------------------------------ | :------------------------------------------------------ | :-------------------------------------------------------------------- |
-| `no rclone config: neither ... exists` (exit 78)        | Neither mode provisioned                                | Run the provisioning command above, then `ulc key`                    |
-| `could not decrypt ... (card inserted? PIN and touch?)` | Ephemeral mode without the card, or the touch timed out | Insert the card, `export GPG_TTY=$(tty)`, retry, touch when it blinks |
-| `sops not installed` (exit 69)                          | Ephemeral mode but no sops binary                       | Install the static release to `/usr/local/bin/sops`                   |
-| `timed out waiting for ~/mnt/ul`                        | rclone exited at startup                                | `tail -15 ~/.cache/ul/mount.log`, usually credentials or network      |
-| `Transport endpoint is not connected`                   | Mount died under a running shell                        | `ulc umount`, then `ul-mount`                                         |
-| Nothing mounted after reboot                            | Slackware has no systemd unit here, by design           | `ul-mount` when wanted                                                |
+| Symptom                                                 | Cause                                                                             | Fix                                                                                                                             |
+| :------------------------------------------------------ | :-------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------ |
+| `no rclone config: neither ... exists` (exit 78)        | Neither mode provisioned                                                          | Run the provisioning command above, then `ulc key`                                                                              |
+| `could not decrypt ... (card inserted? PIN and touch?)` | No authorized PQ age identity readable by sops; the message is legacy PGP wording | Provide an authorized PQ age identity via `~/.config/sops/age/keys.txt` or `SOPS_AGE_KEY_FILE`; the YubiKey is Git signing only |
+| `sops not installed` (exit 69)                          | Ephemeral mode but no sops binary                                                 | Install the static release to `/usr/local/bin/sops`                                                                             |
+| `timed out waiting for ~/mnt/ul`                        | rclone exited at startup                                                          | `tail -15 ~/.cache/ul/mount.log`, usually credentials or network                                                                |
+| `Transport endpoint is not connected`                   | Mount died under a running shell                                                  | `ulc umount`, then `ul-mount`                                                                                                   |
+| Nothing mounted after reboot                            | Slackware has no systemd unit here, by design                                     | `ul-mount` when wanted                                                                                                          |
 
 ## Rotating the Crypt Keys
 

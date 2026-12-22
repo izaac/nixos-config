@@ -77,7 +77,7 @@ stays where you left it.
 | `Mod+N`       | Quick notes (floating Kitty + Neovim) |
 | `Mod+D`       | App launcher (fuzzel)                 |
 | `Alt+Space`   | App launcher (Mac Cmd friendly alias) |
-| `Mod+E`       | File manager (nemo)                   |
+| `Mod+E`       | File manager (Luciole)                |
 | `Mod+B`       | Browser (firefox)                     |
 | `Mod+V`       | Clipboard history (stash + fuzzel)    |
 | `Mod+Shift+W` | Wallpaper picker (fuzzel)             |
@@ -102,10 +102,11 @@ old `Mod+S` and `Mod+Shift+N`.
 
 ### Idle & lock
 
-`swayidle` locks after 6 minutes idle and powers the displays off at 11; both timers run from the
-start of idle, so the lock screen stays lit for 5 minutes. Any input wakes the displays. Suspend is
-never automatic. The screen also locks before sleep and on `loginctl lock-session`. Manual lock is
-`Mod+Ctrl+L`, and unlock takes a YubiKey touch or your password.
+`swayidle` locks after 6 minutes idle. There is no display power-off timeout: DPMS power-off is
+avoided because it cycles the DisplayPort connector and triggers a known niri and vblank deadlock on
+display wake. Suspend is never automatic. The screen also locks before sleep and on
+`loginctl lock-session`. Manual lock is `Mod+Ctrl+L`, and unlock takes a YubiKey touch or your
+password.
 
 The lock screen shows the current wallpaper, blurred and vignetted, with a clock in the indicator.
 `screenshots` mode is avoided on purpose: it renders the real desktop, and blur is obfuscation

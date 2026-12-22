@@ -21,11 +21,12 @@ persists to disk. It only lives in `/run/secrets/` (tmpfs) at runtime.
         ┌───────────────────────────────────────────────────────────┐
         │   secrets/common.yaml                                     │
         │   - sshHost                                               │
-        │   - encrypted to: user_{ninja,mac}, host_{ninja}          │
+        │   - encrypted to: user_{ninja,mac}_pq, host_ninja_pq      │
         └───────────────────────────────────────────────────────────┘
         ┌───────────────────────────────────────────────────────────┐
         │   secrets/ninja.yaml   (per-host slot, create on demand)  │
         │   secrets/plex.yaml    (per-host slot, create on demand)  │
+        │   secrets/rclone.yaml  (per-host slot, create on demand)  │
         └───────────────────────────────────────────────────────────┘
 
                     Decryption requires a PRIVATE key matching
@@ -74,6 +75,8 @@ which defeats the point.
 | `.sops.yaml`            | Master config: recipient aliases + `path_regex` → recipient rules |
 | `secrets/common.yaml`   | Shared secrets, readable by every host                            |
 | `secrets/ninja.yaml`    | (Optional) ninja-only secrets, create when needed                 |
+| `secrets/plex.yaml`     | (Optional) plex-only secrets, create when needed                  |
+| `secrets/rclone.yaml`   | Shared-drive credentials for snail (pre-wired slot)               |
 | `modules/core/sops.nix` | sops-nix integration; declares which secrets to expose at runtime |
 
 The encrypted files commit as gibberish; only the YAML structure leaks. The cleartext only ever
@@ -224,8 +227,9 @@ systemd.user.services.example = {
 3. Re-encrypt every affected file (run from a machine that can already decrypt):
 
    ```bash
-   sops updatekeys secrets/common.yaml
-   sops updatekeys secrets/ninja.yaml   # only if it exists
+   for file in secrets/*.yaml; do
+     sops updatekeys "$file"
+   done
    ```
 
 4. Commit. The cleartext didn't change; only the encrypted data-key header for the new recipient.
@@ -255,13 +259,14 @@ sops -d secrets/common.yaml | head -3
 details). Host-specific data goes in `secrets/<host>.yaml` so that compromising one host doesn't
 expose another host's secrets.
 
-The `.sops.yaml` rules are **pre-wired** for `secrets/ninja.yaml` and `secrets/plex.yaml`. You don't
-need to edit `.sops.yaml` to start using them. Just `sops secrets/ninja.yaml` and the matching rule
-picks up automatically.
+The `.sops.yaml` rules are **pre-wired** for `secrets/ninja.yaml`, `secrets/plex.yaml`, and
+`secrets/rclone.yaml`. You don't need to edit `.sops.yaml` to start using them. Just run
+`sops secrets/<host>.yaml` and the matching rule picks up automatically.
 
-Today both per-host rules list the same recipients (ninja and plex share the ninja host key). When
-plex gets its own host key, split the rule into `&host_ninja_pq` and `&host_plex_pq` and narrow the
-per-host rules accordingly.
+Today all three per-host rules list the same recipients as `secrets/common.yaml` (`*user_ninja_pq`,
+`*user_mac_pq`, `*host_ninja_pq`; ninja, plex, and rclone share the ninja host key). When a host
+gets its own host key, split the rule into a dedicated `*_pq` alias and narrow that per-host rule
+accordingly.
 
 ---
 
@@ -308,16 +313,17 @@ Add a new alias under `keys` and include it in all `creation_rules`:
 
 ```yaml
 keys:
-  - &user_newhost age1newuserkey...
-  - &host_newhost age1newhostkey...
+  - &user_newhost_pq age1pq1newuserkey...
+  - &host_newhost_pq age1pq1newhostkey...
 creation_rules:
   - path_regex: secrets/common.yaml
     key_groups:
       - age:
-          - *user_ninja
-          - *user_mac
-          - *user_newhost # add new editor key
-          - *host_newhost # add new host key
+          - *user_ninja_pq
+          - *user_mac_pq
+          - *host_ninja_pq
+          - *user_newhost_pq # add new editor key
+          - *host_newhost_pq # add new host key
 ```
 
 ### 3. Re-encrypt all secrets with `sops updatekeys`
@@ -325,8 +331,9 @@ creation_rules:
 Run from a machine that **currently decrypts** (has old key):
 
 ```bash
-sops updatekeys secrets/common.yaml
-sops updatekeys secrets/ninja.yaml   # if exists
+for file in secrets/*.yaml; do
+  sops updatekeys "$file"
+done
 ```
 
 Commit and push. Verify both old and new keys can decrypt:
@@ -335,9 +342,12 @@ Commit and push. Verify both old and new keys can decrypt:
 sops -d secrets/common.yaml | head -3
 ```
 
-### 4. Deploy new host key to affected hosts
+### 4. Deploy new PQ age keys to affected machines
 
-Rebuild each host so the new `/etc/ssh/ssh_host_ed25519_key` is in place:
+Install each new host PQ identity at `/var/lib/sops-nix/key.txt` (`root:root`, `0600`) on the
+matching NixOS host. Put the new editor PQ identity at `~/.config/sops/age/keys.txt` on each
+workstation; on macOS also keep the symlink to `~/Library/Application Support/sops/age/keys.txt`.
+Then rebuild to apply the `.sops.yaml` changes:
 
 ```bash
 # On ninja:
@@ -350,57 +360,88 @@ just build
 just darwin-build
 ```
 
+`/etc/ssh/ssh_host_ed25519_key` is not a SOPS identity; boot decryption uses the PQ age identity at
+`/var/lib/sops-nix/key.txt`.
+
 ### 5. Remove old recipient from `.sops.yaml`
 
 After confirming all hosts rebuild successfully with the new keys:
 
 ```yaml
 keys:
-  - &user_ninja_new age1newuserkey...
-  - &host_ninja_new age1newhostkey...
+  - &user_ninja_new_pq age1pq1newuserkey...
+  - &host_ninja_new_pq age1pq1newhostkey...
   # old keys removed
 creation_rules:
   - path_regex: secrets/common.yaml
     key_groups:
       - age:
-          - *user_mac
-          - *user_ninja_new
-          - *host_ninja_new
+          - *user_mac_pq
+          - *user_ninja_new_pq
+          - *host_ninja_new_pq
 ```
 
 ### 6. Re-encrypt again to drop old key wrappers
 
+Rerun the same all-file loop:
+
 ```bash
-sops updatekeys secrets/common.yaml
-sops updatekeys secrets/ninja.yaml
+for file in secrets/*.yaml; do
+  sops updatekeys "$file"
+done
 ```
 
 Commit. The old private keys can now be revoked/destroyed.
 
 ---
 
-## Emergency: host key compromised, no valid decryptor
+## Emergency: host PQ age key compromised, no valid decryptor
 
-If the host SSH key is compromised and **no machine can decrypt** `secrets/common.yaml`:
+If a host PQ age key at `/var/lib/sops-nix/key.txt` is compromised, or no machine can decrypt
+`secrets/common.yaml` with its local editor identity:
 
-**Emergency steps:**
+- Break-glass recovery uses an offline copy of one of the PQ age identities listed in `.sops.yaml`,
+  kept with the offline backups. The YubiKey is not a SOPS recipient; it is used only for Git
+  signing.
 
-- Generate a new host key on a clean machine
-- Extract its age public key
-- Manually edit `.sops.yaml` to add the new recipient to `creation_rules`
-- Use `age` CLI directly to re-wrap the data key:
+- Point `sops` at that offline copy once and verify decryption. Keep `SOPS_AGE_KEY_FILE` exported
+  for the whole recovery, including every `updatekeys` command:
 
-```bash
-# Decrypt the data key from one of the encrypted entries using a still-valid key
-# (if any exist), or use the cleartext from a known backup
-# Then encrypt for the new recipient and update the file header
-```
+  ```bash
+  export SOPS_AGE_KEY_FILE=<offline-pq-key>
+  sops -d secrets/common.yaml > /dev/null
+  ```
 
-- Run `sops updatekeys` and push
-- Verify decryption works from a machine with the new key
+- Generate a replacement PQ age identity (`age-keygen -pq`), update the matching `*_pq` entry in
+  `.sops.yaml`, then re-encrypt from a machine or offline identity that still decrypts:
 
-> This is why every secrets file MUST keep at least one editor recipient (`*user_mac` or
-> `*user_ninja`), it provides a human recovery path.
+  ```bash
+  for file in secrets/*.yaml; do
+    sops updatekeys "$file"
+  done
+  ```
+
+- Install the new host identity at `/var/lib/sops-nix/key.txt` (`root:root`, `0600`) or update the
+  editor identity at `~/.config/sops/age/keys.txt`, rebuild, and verify decryption again.
+
+- Remove the compromised `*_pq` recipient from `.sops.yaml` and rerun the same all-file loop to drop
+  its key wrapper:
+
+  ```bash
+  for file in secrets/*.yaml; do
+    sops updatekeys "$file"
+  done
+  unset SOPS_AGE_KEY_FILE
+  ```
+
+  Keep `SOPS_AGE_KEY_FILE` set until all recovery `updatekeys` work is finished.
+
+See the current status notes at the top of [SOPS Break-Glass](yubikey/sops-break-glass.md) for the
+PQ age model; the PGP procedures below that header are historical.
+
+> This is why every secrets file MUST keep at least one editor recipient (`*user_mac_pq` or
+> `*user_ninja_pq`), and why an offline copy of a PQ age identity is kept with the offline backups.
+> Together they provide a human recovery path.
 
 ---
 
@@ -412,7 +453,7 @@ If the host SSH key is compromised and **no machine can decrypt** `secrets/commo
 - **In transit (push/pull):** Same as above. The encrypted file is what moves over the wire.
 - **At runtime:** `/run/secrets/` lives on tmpfs (RAM only), mode 0400 by default. Reboot wipes it.
   File ownership is whatever each `sops.secrets.<name>.owner` says.
-- **Compromise blast radius:** If a host's SSH host key leaks, every secret encrypted to that host's
+- **Compromise blast radius:** If a host's PQ age key leaks, every secret encrypted to that host's
   recipient is exposed. Per-host secret files (`secrets/<host>.yaml`) limit this: only that host's
   per-file secrets leak, not the shared `common.yaml`. Common secrets remain at risk by design
   because every host can read them, which is what "common" means.

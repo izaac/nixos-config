@@ -3,10 +3,10 @@
 > See also: [Kitty Terminal](kitty.md), [tmux](tmux.md), [Kitty + tmux](kitty-tmux.md) and
 > [CLI tools](cli-tools.md).
 
-[Yazi](https://yazi-rs.github.io/) is the terminal file manager. It runs with stock upstream
-defaults: `programs.yazi` in [`home/shell/programs.nix`](../home/shell/programs.nix) sets no custom
-keymap. The yazi keys below are the `[mgr]` normal-mode defaults from yazi 26.5.6
-`keymap-default.toml`.
+[Yazi](https://yazi-rs.github.io/) is the terminal file manager. `programs.yazi` in
+[`home/shell/programs.nix`](../home/shell/programs.nix) defines exactly one custom key override,
+`Alt+A` for select-all, and leaves every other key at the upstream `[mgr]` normal-mode default from
+yazi 26.5.6 `keymap-default.toml`.
 
 Because yazi runs inside [kitty](kitty.md) and [tmux](tmux.md), every key has to get past both
 layers first. The overlap review below checks that none of the three key sets fight each other.
@@ -37,9 +37,9 @@ Each row is a key that exists in more than one layer, or a key pair that looks l
 The tmux prefix is `Ctrl+A`, so tmux swallows it before yazi sees it. Yazi's stock select-all
 (`Ctrl+A`) never fires while yazi runs in a tmux pane.
 
-The fix lives in `home/shell/programs.nix` (`programs.yazi.keymap`): `Alt+A` runs
-`select_all --state=true`. Alt+A is free in kitty, tmux, and niri, and yazi's defaults don't use it.
-Select-all with `Ctrl+A` stays unreachable in tmux, so use `Alt+A` instead.
+The fix lives in `home/shell/programs.nix` (`programs.yazi.keymap`): `Alt+A` is the sole custom key
+override and runs `select_all --state=true`. Alt+A is free in kitty, tmux, and niri, and yazi's
+defaults don't use it. Select-all with `Ctrl+A` stays unreachable in tmux, so use `Alt+A` instead.
 
 ### Verdict
 
@@ -92,7 +92,7 @@ Bindings from [`home/tmux.nix`](../home/tmux.nix). The prefix is `Ctrl+A`. Full 
 
 ## Yazi
 
-Stock defaults, `[mgr]` normal mode. Rows are grouped by job.
+Stock defaults except the `Alt+A` override, `[mgr]` normal mode. Rows are grouped by job.
 
 ### Navigation
 

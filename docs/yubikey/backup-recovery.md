@@ -1,6 +1,6 @@
 # Backup, Paperkey, Master Key Strip & Troubleshooting
 
-> **Last Updated**: 2026-11-21 **Hardware**: YubiKey 5.7.1 (OpenPGP applet 3.4) **Hosts**: ninja,
+> **Last Updated**: 2026-12-22 **Hardware**: YubiKey 5.7.1 (OpenPGP applet 3.4) **Hosts**: ninja,
 > Mac, snail
 
 ---
@@ -11,7 +11,7 @@
 - [OpenPGP Applet Anatomy](gpg-applet.md)
 - [Host Configuration (ninja, Mac, snail)](hosts.md)
 - [Git Commit & Tag Signing](git-signing.md)
-- [SOPS Break-Glass Decryption](sops-break-glass.md)
+- [SOPS Break-Glass Decryption (historical PGP notes)](sops-break-glass.md)
 
 ---
 
@@ -62,9 +62,10 @@ every public byte and outputs only the encrypted secret Multi-Precision Integers
   2. It **does not contain the three YubiKey subkeys** (`54321CB1563EE61E`, `D1034A1D44262BC0`,
      `E5C447A6591778E2`), because those were moved to the card before `paperkey` ran (only their
      dummy card stubs `ssb>` remain on disk).
-  3. It **cannot decrypt SOPS ciphertext** (`secrets/common.yaml`) wrapped to card subkey
-     `D1034A1D44262BC0`. Paper restores your **OpenPGP identity** so you can revoke lost subkeys and
-     mint new ones; it never decrypts card-wrapped data.
+  3. It **cannot decrypt SOPS ciphertext** (`secrets/common.yaml`). Current SOPS files are wrapped
+     to PQ age recipients, not to card subkey `D1034A1D44262BC0` (the old PGP design is historical).
+     Paper restores your **OpenPGP identity** so you can revoke lost subkeys and mint new ones; it
+     never decrypts SOPS data.
 
 ### Generating `paperkey` Output
 
@@ -197,15 +198,15 @@ batteries that self-discharge.
 
 ### Role of Each Artifact
 
-| Artifact                                           | What it is                                      | Role                                                                                                      | What losing it costs                                                                                  |
-| :------------------------------------------------- | :---------------------------------------------- | :-------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------- |
-| **YubiKey**                                        | three private subkeys inside the OpenPGP applet | daily signing and decryption, and your sops break-glass                                                   | Recoverable. Mint new subkeys from the primary and `keytocard` them. Does not cost the identity.      |
-| **`gpg-master.asc`** (home plus offline copy)      | primary secret key, passphrase protected        | the identity root: mint or revoke subkeys, add UIDs, extend expiry                                        | Fatal. Nothing can regenerate it. Restore from paper or the drive, or the identity is gone.           |
-| **`paperkey` printout**                            | same primary secret, no electronics             | the fallback when flash media, firmware or a battery fails                                                | Costs you the last human-readable copy of the master.                                                 |
-| **`pub.asc`**                                      | public key with subkeys                         | required to rebuild from paper and to let others verify you                                               | Cheap. It is on keyservers, GitHub and every machine's keyring.                                       |
-| **`gpg-revoke.asc`**                               | pre-signed revocation packet                    | emergency kill switch if the key or passphrase is compromised                                             | Regenerable while the key still works; not after.                                                     |
-| **Master passphrase**                              | in your head or password manager                | unlocks the primary in `gpg-master.asc` and on the paper                                                  | Fatal together with the paper: an unopenable backup is not a backup.                                  |
-| **age keys** (`user_*`, `host_*`, `host_ninja_pq`) | files on each machine, never on the card        | sops boot-time decryption; the host PQ key lives at `/var/lib/sops-nix/key.txt` and must be backed up too | If every machine and the card are gone, the sops ciphertext is unrecoverable regardless of the paper. |
+| Artifact                                                          | What it is                                                  | Role                                                                                                      | What losing it costs                                                                                                                            |
+| :---------------------------------------------------------------- | :---------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------- |
+| **YubiKey**                                                       | three private subkeys inside the OpenPGP applet             | Git commit and tag signing; historical PGP SOPS break-glass only (removed in PQ cutover)                  | Recoverable. Mint new subkeys from the primary and `keytocard` them. Does not cost the identity.                                                |
+| **`gpg-master.asc`** (home plus offline copy)                     | primary secret key, passphrase protected                    | the identity root: mint or revoke subkeys, add UIDs, extend expiry                                        | Fatal. Nothing can regenerate it. Restore from paper or the drive, or the identity is gone.                                                     |
+| **`paperkey` printout**                                           | same primary secret, no electronics                         | the fallback when flash media, firmware or a battery fails                                                | Costs you the last human-readable copy of the master.                                                                                           |
+| **`pub.asc`**                                                     | public key with subkeys                                     | required to rebuild from paper and to let others verify you                                               | Cheap. It is on keyservers, GitHub and every machine's keyring.                                                                                 |
+| **`gpg-revoke.asc`**                                              | pre-signed revocation packet                                | emergency kill switch if the key or passphrase is compromised                                             | Regenerable while the key still works; not after.                                                                                               |
+| **Master passphrase**                                             | in your head or password manager                            | unlocks the primary in `gpg-master.asc` and on the paper                                                  | Fatal together with the paper: an unopenable backup is not a backup.                                                                            |
+| **age keys** (`*user_ninja_pq`, `*user_mac_pq`, `*host_ninja_pq`) | files on each machine and offline backup; never on the card | sops boot-time decryption; the host PQ key lives at `/var/lib/sops-nix/key.txt` and must be backed up too | If every machine, the card and the offline PQ identity copy are gone, the sops ciphertext is unrecoverable; the paperkey does not recover SOPS. |
 
 ## Primary Strip: Performed 2026-11-21
 
@@ -219,7 +220,7 @@ Verification performed at the time:
 gpg --card-status      Signature, Encryption, Authentication keys present
 gpg -K                 sec# 3183124333AB684C, ssb> on all three subkeys
 clearsign test         SIGN_OK
-sops decrypt           sshHost value returned
+sops decrypt           sshHost value returned (historical PGP check, before PQ cutover)
 private-keys-v1.d      primary keygrip absent, three subkeys are shadowed-private-key stubs
 ```
 
@@ -238,9 +239,10 @@ Before the strip, `gpg --list-secret-keys` on `ninja` showed:
 
 As long as `sec` (without `#`) lives on the laptop/workstation disk, an attacker who compromises
 `ninja` and captures or brute-forces the passphrase can mint new subkeys, add attacker UIDs, extend
-expiration dates, or revoke your identity. Daily operations (Git signing, SOPS decryption, SSH auth)
-only ever touch the three `ssb>` card stubs. Stripping the primary secret key leaves `sec#` on disk
-so even full root compromise of `ninja` cannot steal your OpenPGP identity.
+expiration dates, or revoke your identity. Daily operations (Git signing via the card; SOPS and SSH
+use their own age and FIDO2 keys) only ever touch the three `ssb>` card stubs for OpenPGP use.
+Stripping the primary secret key leaves `sec#` on disk so even full root compromise of `ninja`
+cannot steal your OpenPGP identity.
 
 ### Exact Strip Procedure (Run Once Offline USB Backup Is Verified)
 
@@ -403,23 +405,22 @@ gpg --edit-key 12D77955660CBE15071B7DB73183124333AB684C
 Then `echo t | gpg --clearsign` and one `git commit -S` to prove the card now signs with the new
 key.
 
-**Encryption (`[E]`, slot 2) with sops**
+**Encryption (`[E]`, slot 2), historical PGP SOPS break-glass only**
 
-Order matters. Rewrap the secrets while the new subkey is still local and reachable, before the old
-card key is retired.
+The YubiKey card is no longer a SOPS recipient. The PGP recipient was removed from `.sops.yaml` in
+the 2026-12-06 PQ cutover, and current SOPS files use only the `*_pq` age recipients. Do not wrap
+SOPS files to this card subkey. The old PGP break-glass and re-encryption procedure is kept as a
+historical record in [sops-break-glass.md](sops-break-glass.md); for current recovery use the
+offline PQ age identity at the top of that document and in [../secrets.md](../secrets.md).
+
+If you replace or rotate this subkey for card hygiene, follow the standard `keytocard` flow below;
+no SOPS re-encryption is required:
 
 ```bash
 gpg --quick-add-key 12D77955660CBE15071B7DB73183124333AB684C rsa4096 encr 2y
-# 1. rewrap and verify (hardened recipe in sops-break-glass.md)
-#    the PGP PKESK keyid must now be the NEW encryption subkey
-yq -r '.sops.pgp[0].enc' secrets/common.yaml | gpg --list-packets | grep keyid
-# 2. only then move it to the card
 gpg --edit-key 12D77955660CBE15071B7DB73183124333AB684C
 #   key N -> keytocard -> slot 2 -> key N -> key M (old D1034A1D44262BC0) -> revkey -> save
 ```
-
-Then prove break-glass still works:
-`SOPS_AGE_KEY_FILE=/path/to/offline-pq-key sops -d secrets/common.yaml`.
 
 **Authentication (`[A]`, slot 3)**
 
@@ -463,10 +464,10 @@ new token, a quiet half hour.
    `gpg --quick-add-key <fpr> rsa4096 sign 2y`, then `encr`, then `auth`.
 4. **Move them to the new token**, one slot per subkey, checking the listing order as described
    above: signing to slot 1, encryption to slot 2, authentication to slot 3, `save` at the end.
-5. **Re-encrypt sops before retiring the old card.** Run the hardened re-encryption recipe in
-   [sops-break-glass.md](sops-break-glass.md) and confirm the PKESK keyid is the new encryption
-   subkey. Skipping this leaves `secrets/common.yaml` readable only by the old card and the offline
-   backup.
+5. **SOPS re-encryption is no longer part of card migration.** Current SOPS files are wrapped to PQ
+   age recipients (`*_pq`), not to the YubiKey. The old PGP re-encryption step from before the
+   2026-12-06 cutover is historical only; see [sops-break-glass.md](sops-break-glass.md) for the
+   current offline PQ age recovery model.
 6. **Revoke the old subkeys.** `gpg --edit-key`, select each old subkey, `revkey`, `save`. Revoke
    rather than delete so signatures the old card already made still verify.
 7. **Republish.** `gpg --armor --export <fpr>` to `keys.openpgp.org`, `keyserver.ubuntu.com`, and
@@ -483,24 +484,24 @@ new token, a quiet half hour.
 
 What can go wrong, and the cost:
 
-| Mistake                                       | Consequence                                                                      |
-| :-------------------------------------------- | :------------------------------------------------------------------------------- |
-| Skipping step 5                               | sops file stays wrapped to the retired card; only the offline backup can read it |
-| Deleting instead of revoking old subkeys      | old signatures on commits and tags stop verifying                                |
-| Forgetting step 7                             | commits show unverified, and remote hosts cannot encrypt to you                  |
-| Running `ykman openpgp reset` on either token | destructive; the only recovery is the offline primary plus re-minting            |
+| Mistake                                       | Consequence                                                            |
+| :-------------------------------------------- | :--------------------------------------------------------------------- |
+| Re-wrapping SOPS to the card (historical)     | Card is not a SOPS recipient; current files use PQ age identities only |
+| Deleting instead of revoking old subkeys      | old signatures on commits and tags stop verifying                      |
+| Forgetting step 7                             | commits show unverified, and remote hosts cannot encrypt to you        |
+| Running `ykman openpgp reset` on either token | destructive; the only recovery is the offline primary plus re-minting  |
 
 Keeping the old token as a spare is fine for U2F, but once its subkeys are revoked it can no longer
 sign or decrypt, which is the property that makes the migration trustworthy.
 
 ## Troubleshooting Reference (Real Failure Modes)
 
-| Symptom / Error Message                                                                           | Root Cause                                                                                                                                                                                                                                                                                                                           | Fix                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| :------------------------------------------------------------------------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **`gpg: signing failed: Bad PIN`** (or `ykman` rejects PIN)                                       | Entered the wrong PIN kind: typed the 8-digit Admin PIN into a `gpg` sign/decrypt prompt, or typed the 6-digit User PIN into `ykman openpgp` / `keytocard`.                                                                                                                                                                          | Remember the rule: **`gpg` sign/decrypt wants User PIN (6+ digits); `ykman` and `keytocard` want Admin PIN (8+ digits).** Check remaining tries with `gpg --card-status` (`10 10 10`).                                                                                                                                                                                                                                                       |
-| **`gpg: signing failed: Timeout`** / **`decryption failed: Timeout`**                             | The User PIN was accepted, and the YubiKey flashed its green LED waiting for a capacitive touch, but nobody touched the card within the timeout window.                                                                                                                                                                              | Re-run the command (`git commit`, `gpg --clearsign`, or `sops`) and physically touch the gold contact on the YubiKey as soon as the prompt returns or the LED blinks.                                                                                                                                                                                                                                                                        |
-| **`gpg: selecting card failed: No such device`** on Linux                                         | Either (a) GnuPG's built-in `libusb` CCID driver and `pcscd` are fighting over the USB interface, or (b) a second `gpg-agent` / `scdaemon` in another `GNUPGHOME` already holds the card lock.                                                                                                                                       | (a) Ensure `disable-ccid` is in `~/.gnupg/scdaemon.conf` (`programs.gpg.scdaemonSettings.disable-ccid = true` in `home/dev.nix`). (b) Run `gpgconf --kill scdaemon` in the other `GNUPGHOME` to release the lock.                                                                                                                                                                                                                            |
-| **`No smart card readers found`** / `No such device` over SSH on Slackware (`snail`)              | Slackware builds `scdaemon` without `libusb` (so `pcscd` is mandatory) and builds `pcsc-lite` with Polkit `allow_any=no`, denying non-seat SSH sessions. Or `slackpkg` reset `/etc/rc.d/rc.pcscd` to non-executable.                                                                                                                 | Install `/etc/polkit-1/rules.d/20-pcsc-plugdev.rules` granting `org.debian.pcsc-lite.access_pcsc` and `access_card` to group `plugdev`, and verify `chmod +x /etc/rc.d/rc.pcscd` + `/etc/rc.d/rc.pcscd start` (see [hosts.md](hosts.md)).                                                                                                                                                                                                    |
-| **FIDO2 PIN reports `Blocked`** (`ykman fido info`)                                               | The FIDO2 applet PIN (completely separate from the OpenPGP applet PINs!) exceeded its 8 retry attempts. Note: our `pam_u2f` login (`~/.config/Yubico/u2f_keys`) uses classic U2F touch-only without a FIDO2 PIN, so `pam_u2f` keeps working even if FIDO2 PIN is blocked.                                                            | Unblocking the FIDO2 PIN requires `ykman fido reset` (must be run within 5 seconds of inserting the YubiKey). **WARNING**: `ykman fido reset` permanently destroys **all FIDO2 resident/discoverable credentials, all U2F registrations (including `~/.config/Yubico/u2f_keys` and web 2FA accounts), and the FIDO2 PIN**, requiring re-registration with `pamu2fcfg > ~/.config/Yubico/u2f_keys`. It does **not** touch the OpenPGP applet. |
-| **`paperkey: unable to parse OpenPGP packets`**                                                   | Passed an ASCII-armored file (`~/gpg-master.asc` or `pub.asc`) directly to `paperkey --secret-key` or `paperkey --pubring`. `paperkey` only parses binary OpenPGP packets.                                                                                                                                                           | De-armor first: `gpg --dearmor < ~/gpg-master.asc \| paperkey` and `gpg --dearmor < ~/pub.asc > pub.gpg` before passing `--pubring pub.gpg`.                                                                                                                                                                                                                                                                                                 |
-| **`sops updatekeys` says `already up to date`**, yet YubiKey cannot decrypt `secrets/common.yaml` | `sops updatekeys` compares the primary fingerprint string in `.sops.yaml` (`12D7...684C`) against `sops.pgp[].fp` in the file header. Because the primary fingerprint did not change when subkey `D1034A1D44262BC0` was added, SOPS skipped re-encryption and left the PKESK packet wrapped to the primary key (`3183124333AB684C`). | Use the hardened re-encryption recipe in [sops-break-glass.md](sops-break-glass.md) (private temp dir, `umask 077`, `diff` gate, atomic `mv`). Never redirect `sops -e` onto `secrets/common.yaml`, the shell truncates it first. Then verify `yq -r '.sops.pgp[0].enc' secrets/common.yaml \| gpg --list-packets` shows `keyid D1034A1D44262BC0`.                                                                                           |
+| Symptom / Error Message                                                                                                                   | Root Cause                                                                                                                                                                                                                                                                                                                                                                     | Fix                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| :---------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`gpg: signing failed: Bad PIN`** (or `ykman` rejects PIN)                                                                               | Entered the wrong PIN kind: typed the 8-digit Admin PIN into a `gpg` sign/decrypt prompt, or typed the 6-digit User PIN into `ykman openpgp` / `keytocard`.                                                                                                                                                                                                                    | Remember the rule: **`gpg` sign/decrypt wants User PIN (6+ digits); `ykman` and `keytocard` want Admin PIN (8+ digits).** Check remaining tries with `gpg --card-status` (`10 10 10`).                                                                                                                                                                                                                                                       |
+| **`gpg: signing failed: Timeout`** / **`decryption failed: Timeout`**                                                                     | The User PIN was accepted, and the YubiKey flashed its green LED waiting for a capacitive touch, but nobody touched the card within the timeout window.                                                                                                                                                                                                                        | Re-run the OpenPGP command (`git commit`, `gpg --clearsign`, or another card operation) and physically touch the gold contact on the YubiKey as soon as the prompt returns or the LED blinks. SOPS decryption does not use the card.                                                                                                                                                                                                         |
+| **`gpg: selecting card failed: No such device`** on Linux                                                                                 | Either (a) GnuPG's built-in `libusb` CCID driver and `pcscd` are fighting over the USB interface, or (b) a second `gpg-agent` / `scdaemon` in another `GNUPGHOME` already holds the card lock.                                                                                                                                                                                 | (a) Ensure `disable-ccid` is in `~/.gnupg/scdaemon.conf` (`programs.gpg.scdaemonSettings.disable-ccid = true` in `home/dev.nix`). (b) Run `gpgconf --kill scdaemon` in the other `GNUPGHOME` to release the lock.                                                                                                                                                                                                                            |
+| **`No smart card readers found`** / `No such device` over SSH on Slackware (`snail`)                                                      | Slackware builds `scdaemon` without `libusb` (so `pcscd` is mandatory) and builds `pcsc-lite` with Polkit `allow_any=no`, denying non-seat SSH sessions. Or `slackpkg` reset `/etc/rc.d/rc.pcscd` to non-executable.                                                                                                                                                           | Install `/etc/polkit-1/rules.d/20-pcsc-plugdev.rules` granting `org.debian.pcsc-lite.access_pcsc` and `access_card` to group `plugdev`, and verify `chmod +x /etc/rc.d/rc.pcscd` + `/etc/rc.d/rc.pcscd start` (see [hosts.md](hosts.md)).                                                                                                                                                                                                    |
+| **FIDO2 PIN reports `Blocked`** (`ykman fido info`)                                                                                       | The FIDO2 applet PIN (completely separate from the OpenPGP applet PINs!) exceeded its 8 retry attempts. Note: our `pam_u2f` login (`~/.config/Yubico/u2f_keys`) uses classic U2F touch-only without a FIDO2 PIN, so `pam_u2f` keeps working even if FIDO2 PIN is blocked.                                                                                                      | Unblocking the FIDO2 PIN requires `ykman fido reset` (must be run within 5 seconds of inserting the YubiKey). **WARNING**: `ykman fido reset` permanently destroys **all FIDO2 resident/discoverable credentials, all U2F registrations (including `~/.config/Yubico/u2f_keys` and web 2FA accounts), and the FIDO2 PIN**, requiring re-registration with `pamu2fcfg > ~/.config/Yubico/u2f_keys`. It does **not** touch the OpenPGP applet. |
+| **`paperkey: unable to parse OpenPGP packets`**                                                                                           | Passed an ASCII-armored file (`~/gpg-master.asc` or `pub.asc`) directly to `paperkey --secret-key` or `paperkey --pubring`. `paperkey` only parses binary OpenPGP packets.                                                                                                                                                                                                     | De-armor first: `gpg --dearmor < ~/gpg-master.asc \| paperkey` and `gpg --dearmor < ~/pub.asc > pub.gpg` before passing `--pubring pub.gpg`.                                                                                                                                                                                                                                                                                                 |
+| **Historical (pre-2026-12-06 PQ cutover): `sops updatekeys` says `already up to date`**, yet YubiKey cannot decrypt `secrets/common.yaml` | `sops updatekeys` compared the primary fingerprint string in `.sops.yaml` (`12D7...684C`) against `sops.pgp[].fp` in the file header. Because the primary fingerprint did not change when subkey `D1034A1D44262BC0` was added, SOPS skipped re-encryption and left the PKESK packet wrapped to the primary key (`3183124333AB684C`). Current SOPS files have no PGP recipient. | Historical PGP failure mode only. For current SOPS, follow the PQ age model in [sops-break-glass.md](sops-break-glass.md) and [../secrets.md](../secrets.md); never redirect `sops -e` onto `secrets/common.yaml` because the shell truncates it first.                                                                                                                                                                                      |

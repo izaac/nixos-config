@@ -95,12 +95,13 @@ initially; thereafter, `homebrew.onActivation` handles updates and upgrades.
 
 - **Cleanup policy**: `cleanup = "none"`, ensuring manually installed tools or casks outside the
   config are not purged.
-- **Key GUI Casks**:
+- **Configured Homebrew casks**:
   - Editors: `zed`
-  - Terminals: `ghostty`, `iterm2`
-  - Collaboration: `slack`
-  - Browsers: `firefox`, `google-chrome`, `microsoft-edge`
-  - Media & Remote: `plexamp`, `tailscale-app`, `windows-app`
+  - Terminals: `iterm2`
+  - Collaboration: `slack`, `telegram`
+  - Browsers: `google-chrome`, `microsoft-edge`, `vivaldi`
+  - Media & Remote: `plex`, `plexamp`, `protonvpn`, `tailscale-app`, `vlc`, `windows-app`
+  - Utilities & Security: `cyberduck`, `gpg-suite-no-mail`, `keka`, `macfuse`, `podman-desktop`
 
 ---
 
