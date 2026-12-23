@@ -60,7 +60,7 @@ clean:
 up:
         nix flake update
         just gcroots
-        {{ if os() == "macos" { "just ensure-builder && nh darwin switch .#Mac --update" } else { "nh os switch . --update" } }}
+        {{ if os() == "macos" { "just ensure-builder && nh darwin switch .#Mac" } else { "nh os switch ." } }}
 
 # Update only the nixpkgs input (full channel bump) and switch
 up-nixpkgs:

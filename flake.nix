@@ -181,16 +181,11 @@
             mkEvalCheck name configurations.${name}.config.system.build.toplevel
         )
         systemHosts;
+      opencodePython = pkgs.python3.withPackages (ps: [ps.json5]);
     in
       hostChecks
-      // (nixpkgs.lib.optionalAttrs (system == "x86_64-linux") {
-        agentbox = mkEvalCheck "agentbox" self.nixosConfigurations.ninja.config.microvm.vms.agentbox.config.config.system.build.toplevel;
+      // {
         formatting = treefmtEval.${system}.config.build.check self;
-        # Post-quantum sops boot-decryption regression test.
-        sopsPqBoot = import ./tests/sops-pq-boot.nix {
-          inherit pkgs;
-          inherit (inputs) sops-nix;
-        };
         # Caveman protocol guard: the rule must survive any instruction-file trim.
         # The pre-commit hook and `just check` assert the same sentences.
         caveman = pkgs.runCommandLocal "caveman-protocol-guard" {} ''
@@ -202,6 +197,31 @@
           grep -q 'minimax-m3' ${./home/ai-agents/opencode/opencode.jsonc}
           touch $out
         '';
+        # Offline structural validation of the tracked OpenCode config.
+        opencode-config = pkgs.runCommandLocal "opencode-config-check" {} ''
+          ${opencodePython}/bin/python3 ${./scripts/validate-opencode-config.py} \
+            ${./home/ai-agents/opencode/opencode.jsonc} \
+            ${./home/ai-agents/opencode}
+          touch $out
+        '';
+        # Lint every Python file in the flake source with ruff, offline.
+        python-lint =
+          pkgs.runCommandLocal "python-lint-check" {
+            nativeBuildInputs = [pkgs.ruff];
+            src = ./.;
+          } ''
+            cd "$src"
+            find . -name '*.py' -print0 | xargs -0 --no-run-if-empty ruff check --no-cache
+            touch $out
+          '';
+      }
+      // (nixpkgs.lib.optionalAttrs (system == "x86_64-linux") {
+        agentbox = mkEvalCheck "agentbox" self.nixosConfigurations.ninja.config.microvm.vms.agentbox.config.config.system.build.toplevel;
+        # Post-quantum sops boot-decryption regression test.
+        sopsPqBoot = import ./tests/sops-pq-boot.nix {
+          inherit pkgs;
+          inherit (inputs) sops-nix;
+        };
       }));
   };
 }
