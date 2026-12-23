@@ -198,10 +198,18 @@
           touch $out
         '';
         # Offline structural validation of the tracked OpenCode config.
-        opencode-config = pkgs.runCommandLocal "opencode-config-check" {} ''
-          ${opencodePython}/bin/python3 ${./scripts/validate-opencode-config.py} \
-            ${./home/ai-agents/opencode/opencode.jsonc} \
-            ${./home/ai-agents/opencode}
+        opencode-config = pkgs.runCommandLocal "opencode-config-check" {src = ./.;} ''
+          cd "$src"
+          ${opencodePython}/bin/python3 scripts/render-opencode-config.py --check
+          ${opencodePython}/bin/python3 scripts/validate-opencode-config.py \
+            home/ai-agents/opencode/opencode.jsonc \
+            home/ai-agents/opencode
+          touch $out
+        '';
+        # Offline regression suite for renderer and validator behavior.
+        opencode-regression = pkgs.runCommandLocal "opencode-regression-check" {src = ./.;} ''
+          cd "$src"
+          ${opencodePython}/bin/python3 scripts/tests/opencode-config-regression.py
           touch $out
         '';
         # Lint every Python file in the flake source with ruff, offline.

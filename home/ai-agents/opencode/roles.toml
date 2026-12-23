@@ -1,0 +1,59 @@
+# Source of truth for OpenCode seat pins and validator metadata.
+# Edit this file, then run `just opencode-render`. scripts/render-opencode-config.py
+# writes opencode.jsonc and the model lines in agents/*.md from this data;
+# scripts/validate-opencode-config.py checks config structure and policies from it.
+
+# Default primary model (SubQ Savant 1.4 free tier) for whole-repo framing.
+primary_model = "opencode-go/subq-savant-1.4-free"
+
+[agents]
+# Hidden title agent for session names.
+title = "opencode-go/hy4-flash"
+
+# Local Bedrock seats (credentials stay outside the repo).
+bedrock = "local-bedrock/claude-sonnet"
+bedrock-haiku = "local-bedrock/claude-haiku"
+bedrock-opus = "local-bedrock/claude-opus"
+
+# Read-only search and multi-step worker seats.
+explore = "opencode-go/deepseek-v4.1-flash"
+general = "opencode-go/deepseek-v4.1-flash"
+
+# Review and arbitration seats.
+reviewer = "opencode-go/minimax-m3"
+arbiter = "opencode-go/kimi-k3.1-pro"
+architect = "opencode-go/minimax-m4"
+
+# Vision and low-cost text seats.
+evidence-vision = "opencode-go/gpt-5.6-luna"
+lite-assistant = "opencode-go/hy4-flash"
+reader = "opencode-go/hy4-flash"
+
+# Validator metadata consumed by scripts/validate-opencode-config.py.
+[validation]
+expected_schema = "https://opencode.ai/config.json"
+system_agents = ["build", "plan"]
+caveman_markers = ["caveman", "max 3 sentences"]
+
+# Fallback chain walked by the model-fallback plugin when the primary keeps
+# failing. Primary chain, Go seats only, cheapest first; then last-resort and
+# architect seats.
+[[fallbacks]]
+from = "opencode-go/deepseek-v4.1-flash"
+to = "opencode-go/qwen3.8-flash"
+
+[[fallbacks]]
+from = "opencode-go/qwen3.8-flash"
+to = "opencode-go/glm-5.3-flash"
+
+[[fallbacks]]
+from = "opencode-go/glm-5.3-flash"
+to = "opencode-go/minimax-m3"
+
+[[fallbacks]]
+from = "opencode-go/kimi-k3.1-pro"
+to = "opencode-go/deepseek-v4-pro"
+
+[[fallbacks]]
+from = "opencode-go/minimax-m4"
+to = "opencode-go/gpt-5.6-luna"

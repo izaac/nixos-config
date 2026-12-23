@@ -35,6 +35,18 @@ check:
         grep -q 'kimi-k3.1-pro' home/ai-agents/opencode/opencode.jsonc
         grep -q 'minimax-m3' home/ai-agents/opencode/opencode.jsonc
 
+# Render opencode.jsonc and agent model lines from roles.toml
+opencode-render:
+        nix run nixpkgs#python3 -- scripts/render-opencode-config.py
+
+# Check generated OpenCode files and config invariants
+opencode-check:
+        nix build --no-link ".#checks.$(nix eval --raw --impure --expr builtins.currentSystem).opencode-config"
+
+# Run OpenCode renderer and validator regression tests
+opencode-regression:
+        nix build --no-link ".#checks.$(nix eval --raw --impure --expr builtins.currentSystem).opencode-regression"
+
 # Leakage audit for every repo; the shared pre-push hook runs the same script
 audit:
         "$HOME/repos/scripts/leak-audit.sh"

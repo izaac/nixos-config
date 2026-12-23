@@ -12,8 +12,8 @@ echo "Running Pre-Commit Hooks..."
 STAGED_NIX_FILES=$(git diff --cached --name-only --diff-filter=ACM | grep '\.nix$' || true)
 STAGED_MD_FILES=$(git diff --cached --name-only --diff-filter=ACM | grep '\.md$' || true)
 LOCK_CHANGED=$(git diff --cached --name-only --diff-filter=ACM | grep 'flake\.lock$' || true)
-# Re-run the flake checks when the validated OpenCode config itself changes.
-STAGED_OPENCODE_CONFIG=$(git diff --cached --name-only --diff-filter=ACM | grep '^home/ai-agents/opencode/opencode\.jsonc$' || true)
+# Re-run the flake checks when the OpenCode config inputs or outputs change.
+STAGED_OPENCODE_CONFIG=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(home/ai-agents/opencode/(roles\.toml|opencode\.template\.jsonc|opencode\.jsonc|agents/.*\.md)|scripts/(render|validate)-opencode-config\.py)$' || true)
 
 # --- NIX CHECKS ---
 if [ -n "$STAGED_NIX_FILES" ]; then

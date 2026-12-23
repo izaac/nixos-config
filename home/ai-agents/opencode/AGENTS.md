@@ -16,6 +16,9 @@ prompt.
 - `arbiter`: `kimi-k3.1-pro`. Disputes and the single foul-check. Never diagnoses or fixes.
 - `architect`: `minimax-m4`, then `gpt-5.6-luna`. Stuck root-cause work.
 - Name the model in every task description: `agent` / Model Name.
+- Model/role pins are data-driven: edit `home/ai-agents/opencode/roles.toml` then run
+  `just opencode-render`. Never hand-edit generated `opencode.jsonc` or agent model lines. See
+  `docs/opencode-roles.md`.
 
 ## Delegation, review, escalation, search
 
