@@ -42,6 +42,32 @@ assert_eq() {
   fi
 }
 
+assert_contains() {
+  local label=$1 needle=$2 haystack=$3
+  if [[ $haystack == *"$needle"* ]]; then
+    pass=$((pass + 1))
+    printf '  ok   %s\n' "$label"
+  else
+    fail=$((fail + 1))
+    fail_list+=("$label (missing '$needle')")
+    printf '  FAIL %s\n' "$label"
+    printf '       missing: %s\n' "$needle"
+  fi
+}
+
+assert_not_contains() {
+  local label=$1 needle=$2 haystack=$3
+  if [[ $haystack != *"$needle"* ]]; then
+    pass=$((pass + 1))
+    printf '  ok   %s\n' "$label"
+  else
+    fail=$((fail + 1))
+    fail_list+=("$label (unexpected '$needle')")
+    printf '  FAIL %s\n' "$label"
+    printf '       unexpected: %s\n' "$needle"
+  fi
+}
+
 # Helpers return 0/1 via exit code; capture as "true"/"false" strings for
 # readable assertion diagnostics. stdout/stderr are discarded so functions
 # that emit diagnostic lines don't pollute the captured value.
@@ -80,17 +106,28 @@ fixture_ts_json_offline='{"ExitNodeStatus":{"ID":"abc123","Online":false,"ExitNo
 
 FIXTURE_TS_STATUS=""
 FIXTURE_TS_JSON=""
+FIXTURE_TS_FAIL=0
+FIXTURE_TS_FAIL_AFTER=0
+FIXTURE_TS_STATUS_CALLS=0
 
 tailscale() {
   case "$1" in
     status)
+      if [[ $FIXTURE_TS_FAIL == 1 ]]; then return 1; fi
+      if [[ $FIXTURE_TS_FAIL_AFTER == 1 ]]; then
+        FIXTURE_TS_STATUS_CALLS=$((FIXTURE_TS_STATUS_CALLS + 1))
+        if ((FIXTURE_TS_STATUS_CALLS > 1)); then return 1; fi
+      fi
       if [[ ${2:-} == "--json" ]]; then
         printf '%s' "$FIXTURE_TS_JSON"
       else
         printf '%s' "$FIXTURE_TS_STATUS"
       fi
       ;;
-    set) return 0 ;; # no-op for tests
+    set)
+      if [[ $FIXTURE_TS_FAIL == 1 ]]; then return 1; fi
+      return 0
+      ;;
   esac
 }
 
@@ -128,7 +165,7 @@ FIXTURE_TS_STATUS=$fixture_ts_no_exit
 assert_eq "no exit node → returns success" "true" "$(bool wait_for_exit_node_clear)"
 
 FIXTURE_TS_STATUS=$fixture_ts_exit_active
-assert_eq "exit node persists → caps out" "true" "$(bool wait_for_exit_node_clear)"
+assert_eq "exit node persists → caps out" "false" "$(bool wait_for_exit_node_clear)"
 
 unset -f sleep
 
@@ -149,6 +186,72 @@ assert_eq "road_status runs without error" "true" "$(bool road_status)"
 
 unset -f /usr/libexec/ApplicationFirewall/socketfilterfw
 unset -f blueutil
+
+# ---------------------------------------------------------------------------
+# road_on / road_off — failure behavior without root or network
+# ---------------------------------------------------------------------------
+section "road_on / road_off"
+
+sudo() {
+  printf 'SUDO: %s\n' "$*" >&2
+  "$@"
+}
+/usr/libexec/ApplicationFirewall/socketfilterfw() {
+  printf 'FW: %s\n' "$*" >&2
+  case "$1" in --get*) printf 'mocked\n' ;; esac
+}
+blueutil() { printf 'BLUEUTIL: %s\n' "$*" >&2; }
+sleep() { :; }
+
+FIXTURE_TS_STATUS=$fixture_ts_exit_active
+assert_eq "road_on with active exit → success" "true" "$(bool road_on)"
+assert_contains "road_on success prints banner" "Road mode ON" "$(road_on 2>&1)"
+
+FIXTURE_TS_STATUS=$fixture_ts_exit_offered
+assert_eq "road_on with offered exit → failure" "false" "$(bool road_on)"
+assert_not_contains "road_on offered exit omits banner" "Road mode ON" "$(road_on 2>&1)"
+
+FIXTURE_TS_STATUS=$fixture_ts_no_exit
+assert_eq "road_on with no exit → failure" "false" "$(bool road_on)"
+assert_not_contains "road_on no exit omits banner" "Road mode ON" "$(road_on 2>&1)"
+
+FIXTURE_TS_STATUS=$fixture_ts_no_exit
+assert_eq "road_off with no exit → success" "true" "$(bool road_off)"
+assert_contains "road_off success prints banner" "Road mode OFF" "$(road_off 2>&1)"
+
+FIXTURE_TS_STATUS=$fixture_ts_exit_active
+assert_eq "road_off with exit persisting → failure" "false" "$(bool road_off)"
+assert_not_contains "road_off persisting exit omits banner" "Road mode OFF" "$(road_off 2>&1)"
+
+FIXTURE_TS_STATUS=$fixture_ts_no_exit
+FIXTURE_TS_STATUS_CALLS=0
+FIXTURE_TS_FAIL_AFTER=1
+assert_eq "road_off with tailscale status failing after preflight → failure" "false" "$(bool road_off)"
+FIXTURE_TS_STATUS_CALLS=0
+out=$(road_off 2>&1)
+assert_not_contains "road_off status failure omits banner" "Road mode OFF" "$out"
+assert_not_contains "road_off status failure keeps stealth hardened" "FW: --setstealthmode off" "$out"
+assert_not_contains "road_off status failure keeps blockall hardened" "FW: --setblockall off" "$out"
+FIXTURE_TS_FAIL_AFTER=0
+
+FIXTURE_TS_FAIL=1
+assert_eq "road_on with Tailscale down → failure" "false" "$(bool road_on)"
+out=$(road_on 2>&1)
+assert_contains "road_on Tailscale down prints message" "Tailscale is not running" "$out"
+assert_not_contains "road_on Tailscale down omits banner" "Road mode ON" "$out"
+assert_not_contains "road_on Tailscale down keeps stealth unchanged" "FW: --setstealthmode on" "$out"
+assert_not_contains "road_on Tailscale down keeps blockall unchanged" "FW: --setblockall on" "$out"
+assert_not_contains "road_on Tailscale down does not toggle blueutil" "BLUEUTIL:" "$out"
+
+assert_eq "road_off with Tailscale down → success" "true" "$(bool road_off)"
+out=$(road_off 2>&1)
+assert_contains "road_off Tailscale down prints banner" "Road mode OFF" "$out"
+assert_contains "road_off Tailscale down prints inactive note" "Tailscale not running; exit node already inactive." "$out"
+assert_contains "road_off Tailscale down relaxes stealth" "FW: --setstealthmode off" "$out"
+assert_contains "road_off Tailscale down relaxes blockall" "FW: --setblockall off" "$out"
+FIXTURE_TS_FAIL=0
+
+unset -f sudo /usr/libexec/ApplicationFirewall/socketfilterfw blueutil sleep
 
 # ---------------------------------------------------------------------------
 # Summary

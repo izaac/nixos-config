@@ -20,6 +20,8 @@ set -euo pipefail
 
 FW=/usr/libexec/ApplicationFirewall/socketfilterfw
 EXIT_NODE="${ROAD_EXIT_NODE:-gl-mt3000}"
+ROAD_VERIFY_TRIES="${ROAD_VERIFY_TRIES:-30}"
+ROAD_CLEAR_TRIES="${ROAD_CLEAR_TRIES:-60}"
 
 if [[ $EUID -eq 0 ]]; then
   echo "road-mode.sh: do not run as root (blueutil needs the user session)" >&2
@@ -35,6 +37,10 @@ bt_set() {
     printf '  blueutil not on PATH — skipping Bluetooth toggle\n' >&2
     printf '  (run `just darwin-build` to install it)\n' >&2
   fi
+}
+
+ts_up() {
+  tailscale status >/dev/null 2>&1
 }
 
 ts_exit_node() {
@@ -53,8 +59,8 @@ ts_exit_node() {
 # app's Network Extension doesn't necessarily install BSD routing table
 # entries — query the daemon directly instead.
 verify_exit_node_up() {
-  local i=0
-  while ((i < 30)); do
+  local i=0 secs=$((ROAD_VERIFY_TRIES / 5))
+  while ((i < ROAD_VERIFY_TRIES)); do
     if tailscale status 2>/dev/null \
       | grep -E '; exit node' | grep -qvE '; offers exit node'; then
       printf '  Exit-node active ✓\n'
@@ -63,7 +69,7 @@ verify_exit_node_up() {
     sleep 0.2
     i=$((i + 1))
   done
-  printf '  WARNING: Exit-node did not become active after 6s.\n' >&2
+  printf '  WARNING: Exit-node did not become active after %ds.\n' "$secs" >&2
   printf '           Check the Tailscale app and ensure %s is online.\n' "$EXIT_NODE" >&2
   return 1
 }
@@ -71,18 +77,28 @@ verify_exit_node_up() {
 # Wait for exit-node to clear after unsetting. Polls tailscale status
 # until no active exit node line remains.
 wait_for_exit_node_clear() {
-  local i=0
-  while ((i < 30)); do
-    if ! tailscale status 2>/dev/null \
-      | grep -E '; exit node' | grep -qvE '; offers exit node'; then
+  local i=0 secs=$((ROAD_CLEAR_TRIES / 10)) status
+  while ((i < ROAD_CLEAR_TRIES)); do
+    if ! status=$(tailscale status 2>/dev/null); then
+      printf '  WARNING: Exit-node clear unconfirmed: tailscale status failed.\n' >&2
+      return 1
+    fi
+    if ! grep -E '; exit node' <<<"$status" | grep -qvE '; offers exit node'; then
       return 0
     fi
     sleep 0.1
     i=$((i + 1))
   done
+  printf '  WARNING: Exit-node still active after %ds.\n' "$secs" >&2
+  return 1
 }
 
 road_on() {
+  if ! ts_up; then
+    printf 'Tailscale is not running. Start the Tailscale app, then re-run road-on.\n' >&2
+    return 1
+  fi
+
   printf 'Firewall: stealth + block-all-incoming\n'
   sudo "$FW" --setstealthmode on >/dev/null
   sudo "$FW" --setblockall on >/dev/null
@@ -92,22 +108,40 @@ road_on() {
 
   printf 'Tailscale exit-node: %s\n' "$EXIT_NODE"
   ts_exit_node "$EXIT_NODE"
-  verify_exit_node_up || true
+  # Keep the firewall/Bluetooth harden on failure: rolling back on a hostile
+  # network would be worse than running without exit-node routing.
+  if ! verify_exit_node_up; then
+    printf '\nRoad mode is NOT fully ON: exit node is inactive.\n' >&2
+    printf 'Firewall/Bluetooth stay hardened; traffic is NOT routed through the exit node.\n' >&2
+    return 1
+  fi
 
   printf '\nRoad mode ON\n'
 }
 
 road_off() {
+  if ts_up; then
+    # Clear the exit node before relaxing firewall/Bluetooth: if the clear
+    # fails, leave the host hardened rather than exposing it on a hostile
+    # network. The wait fails closed on query errors, so keep this behind
+    # the daemon check to avoid a lockout if Tailscale is down.
+    printf 'Tailscale exit-node: cleared\n'
+    ts_exit_node ""
+    if ! wait_for_exit_node_clear; then
+      printf '\nRoad mode is NOT fully OFF: exit node is still active.\n' >&2
+      printf 'Firewall/Bluetooth stay hardened.\n' >&2
+      return 1
+    fi
+  else
+    printf 'Tailscale not running; exit node already inactive.\n' >&2
+  fi
+
   printf 'Firewall: defaults (allow signed, no stealth)\n'
   sudo "$FW" --setstealthmode off >/dev/null
   sudo "$FW" --setblockall off >/dev/null
 
   printf 'Bluetooth: on\n'
   bt_set 1
-
-  printf 'Tailscale exit-node: cleared\n'
-  ts_exit_node ""
-  wait_for_exit_node_clear
 
   printf '\nRoad mode OFF\n'
 }
