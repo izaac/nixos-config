@@ -49,10 +49,10 @@
       ruff
 
       # Markdown extra (lang.markdown): marksman is the LSP, installed with
-      # Homebrew (prebuilt, avoids building the .NET SDK). markdownlint-cli2 the
-      # linter, prettier and markdown-toc the formatters. markdownlint-cli2
-      # and prettier match the versions the repo's own treefmt and pre-commit
-      # hooks use.
+      # Homebrew (prebuilt, avoids building the .NET SDK). markdownlint-cli2
+      # + .markdownlint.yaml serve the editor; repo-wide Markdown formatting
+      # and lint use treefmt (prettier + rumdl). prettier and markdown-toc are
+      # the editor formatters.
       markdownlint-cli2
       prettier
       markdown-toc

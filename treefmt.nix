@@ -2,11 +2,17 @@ _: {
   projectRootFile = "flake.nix";
   settings.global.excludes = [
     "secrets/*.yaml"
+    "secrets/*.yml"
   ];
   programs = {
     alejandra.enable = true;
     prettier = {
       enable = true;
+      includes = [
+        "*.md"
+        "*.json"
+        "*.jsonc"
+      ];
       settings = {
         proseWrap = "always";
         printWidth = 100;
@@ -31,16 +37,6 @@ _: {
       # agentbox script bodies are replaceVars templates: shell cannot
       # parse the @placeholder@ tokens until Nix substitutes them.
       excludes = ["modules/agents/scripts/*.sh"];
-    };
-    prettier = {
-      includes = [
-        "*.md"
-        "*.yaml"
-        "*.yml"
-        "*.json"
-        "*.jsonc"
-      ];
-      excludes = ["secrets/*.yaml" "secrets/*.yml"];
     };
     taplo = {
       includes = ["*.toml"];

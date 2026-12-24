@@ -47,6 +47,14 @@ opencode-check:
 opencode-regression:
         nix build --no-link ".#checks.$(nix eval --raw --impure --expr builtins.currentSystem).opencode-regression"
 
+# Run treefmt fixture and exclude regression tests
+treefmt-regression:
+        nix build --no-link ".#checks.$(nix eval --raw --impure --expr builtins.currentSystem).treefmt-regression"
+
+# Run pre-commit hook unit tests with shimmed git and nix
+pre-commit-test:
+        nix build --no-link ".#checks.$(nix eval --raw --impure --expr builtins.currentSystem).pre-commit-test"
+
 # Leakage audit for every repo; the shared pre-push hook runs the same script
 audit:
         "$HOME/repos/scripts/leak-audit.sh"

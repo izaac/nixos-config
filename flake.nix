@@ -212,6 +212,27 @@
           ${opencodePython}/bin/python3 scripts/tests/opencode-config-regression.py
           touch $out
         '';
+        # Offline regression suite for treefmt formatters and repo excludes.
+        treefmt-regression =
+          pkgs.runCommandLocal "treefmt-regression-check" {
+            src = ./.;
+            TREEFMT_WRAPPER = "${treefmtEval.${system}.config.build.wrapper}/bin/treefmt";
+            TREEFMT_CONFIG = "${treefmtEval.${system}.config.build.configFile}";
+          } ''
+            cd "$src"
+            ${pkgs.python3}/bin/python3 scripts/tests/treefmt-regression.py
+            touch $out
+          '';
+        # Offline unit tests for the pre-commit hook with shimmed git/nix.
+        pre-commit-test =
+          pkgs.runCommandLocal "pre-commit-test-check" {
+            src = ./.;
+            nativeBuildInputs = [pkgs.bash pkgs.hostname];
+          } ''
+            cd "$src"
+            ${pkgs.python3}/bin/python3 scripts/tests/pre-commit-test.py
+            touch $out
+          '';
         # Lint every Python file in the flake source with ruff, offline.
         python-lint =
           pkgs.runCommandLocal "python-lint-check" {

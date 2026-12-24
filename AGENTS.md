@@ -24,7 +24,7 @@ every other style preference. Commits, docs and code comments are normal English
 - `~/.config/opencode` is local-only: never commit it anywhere.
 - No emojis in any file.
 - Commits: brief, at most two paragraphs, no conventional prefixes, no em dashes, no Co-authored-by.
-- Pre-commit runs formatting, checks and statix. Install the hooks with `just setup-hooks`.
+- Pre-commit runs pinned treefmt formatting and checks. Install the hooks with `just setup-hooks`.
 - Session retros go to persistent memory as `retro-YYYY-MM-DD-topic`, never into the repo.
 - Never hardcode LAN IPs or network topology in configs, docs or examples. Address hosts by name,
   mDNS or tailnet, so nothing breaks when the topology changes.

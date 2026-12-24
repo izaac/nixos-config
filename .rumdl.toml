@@ -1,0 +1,3 @@
+# Line length is owned by prettier (proseWrap/printWidth), so MD013 stays off.
+[global]
+disable = ["MD033", "MD026", "MD036", "MD041", "MD024", "MD013"]
