@@ -22,6 +22,10 @@
     source = config.lib.file.mkOutOfStoreSymlink "${opencodeRepoDir}/${rel}";
   };
 in {
+  # Packaged mcp-nixos from nixpkgs (in the user profile on workstations) for
+  # fast startup, instead of the slow `nix run` from GitHub.
+  home.packages = lib.optionals isWorkstation [pkgs.mcp-nixos];
+
   xdg.configFile = lib.optionalAttrs isWorkstation {
     "opencode/opencode.jsonc" = liveLink "opencode.jsonc";
     "opencode/AGENTS.md" = liveLink "AGENTS.md";

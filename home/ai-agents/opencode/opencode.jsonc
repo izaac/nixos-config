@@ -319,12 +319,13 @@
 
   // NixOS MCP: disabled globally, re-enabled per project (nixos-config,
   // nix-packages) to avoid paying the tool-schema token cost in every
-  // unrelated session.
+  // unrelated session. Uses the packaged mcp-nixos binary for fast startup
+  // instead of `nix run github:utensils/mcp-nixos`.
   "mcp": {
     "servers": {
       "nixos": {
         "type": "local",
-        "command": ["nix", "run", "github:utensils/mcp-nixos", "--"],
+        "command": ["mcp-nixos"],
         "protocol": "legacy",
         "disabled": true,
       },

@@ -1,14 +1,15 @@
 {
   "$schema": "https://opencode.ai/config.json",
   // Re-enable the nixos MCP here; it is disabled globally to save
-  // per-request tool-schema tokens outside Nix work.
+  // per-request tool-schema tokens outside Nix work. Uses the packaged
+  // mcp-nixos binary for fast startup instead of `nix run`.
   "mcp": {
     "servers": {
       "nixos": {
         "type": "local",
-        "command": ["nix", "run", "github:utensils/mcp-nixos", "--"],
+        "command": ["mcp-nixos"],
         "protocol": "legacy",
-        "disabled": true,
+        "disabled": false,
       },
     },
   },
