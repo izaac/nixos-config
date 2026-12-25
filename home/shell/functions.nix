@@ -1,12 +1,21 @@
-_: let
-  cleanPath = "/run/wrappers/bin:/etc/profiles/per-user/$USER/bin:/nix/var/nix/profiles/default/bin:/run/current-system/sw/bin:/usr/bin:/bin";
+{
+  pkgs,
+  lib,
+  ...
+}: let
+  cleanPath =
+    if pkgs.stdenv.hostPlatform.isDarwin
+    then "/etc/profiles/per-user/$USER/bin:/nix/var/nix/profiles/default/bin:$HOME/.nix-profile/bin:/usr/bin:/bin"
+    else "/run/wrappers/bin:/etc/profiles/per-user/$USER/bin:/nix/var/nix/profiles/default/bin:/run/current-system/sw/bin:/usr/bin:/bin";
   # Data disk mount (hosts/ninja/disko.nix). _smart_eza drops slow git
   # status when listing under it.
   dataMount = "/mnt/data";
+  # Linux-only kernel cache drop; omitted on Darwin.
+  ksFn = lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''ks() { sudo sh -c "sync; echo 1 > /proc/sys/vm/drop_caches" && echo "RAM cache cleared"; }'';
 in {
   programs.zsh.initContent = ''
     # --- FUNCTIONS ---
-    ks() { sudo sh -c "sync; echo 1 > /proc/sys/vm/drop_caches" && echo "RAM cache cleared"; }
+    ${ksFn}
     ncl-full() { direnv prune && nh clean all --keep 10; }
     gpg-fix() { gpgconf --kill gpg-agent && rm -f ~/.gnupg/*.lock ~/.gnupg/public-keys.d/*.lock && echo 'GPG Fixed'; }
 

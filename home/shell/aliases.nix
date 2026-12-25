@@ -24,7 +24,6 @@
 
       # --- SYSTEM & MONITORING ---
       top = "btop";
-      sysls = "systemctl --type=service --state=running";
 
       # --- NAVIGATION & FILE OPS ---
       cpv = "rsync -ahP --size-only";
@@ -35,13 +34,19 @@
 
       # --- NIX MANAGEMENT ---
       ncl = "nh clean all --keep 10 --nogc";
-      nv-boot = "nvd diff /run/booted-system /run/current-system";
 
       # --- TERMINAL FIXES & SECURITY ---
       ssh = "env TERM=xterm-256color ssh";
 
       # --- AUDIO ---
       pw-lowlat = "PIPEWIRE_LATENCY='512/48000' ";
+    }
+    // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+      # --- SYSTEM & MONITORING ---
+      sysls = "systemctl --type=service --state=running";
+
+      # --- NIX MANAGEMENT ---
+      nv-boot = "nvd diff /run/booted-system /run/current-system";
     }
     // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
       ls = "${pkgs.coreutils}/bin/ls --group-directories-first --color=auto";
