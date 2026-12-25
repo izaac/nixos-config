@@ -166,7 +166,8 @@
   # basic-memory: forced, on only when siteConfig.agentboxNotesDir is
   # set, reading the notes snapshot at /mnt/notes (read-only). Its
   # config, index and caches are guest-local under /srv/scratch. Keep
-  # the version pin in sync with home/ai-agents/opencode/opencode.jsonc.
+  # the version pin in sync with home/ai-agents/opencode/opencode.template.jsonc
+  # (enforced by the version-pins flake check).
   # nixos: default layer, disabled, repoints the shared `nix run`
   # command at pkgs.mcp-nixos.
   notesEnabled = (siteConfig.agentboxNotesDir or null) != null;

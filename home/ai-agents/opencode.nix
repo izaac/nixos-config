@@ -2,6 +2,7 @@
   config,
   pkgs,
   lib,
+  userConfig,
   osConfig ? {},
   ...
 }: let
@@ -10,11 +11,7 @@
   withJanitor = isWorkstation && !pkgs.stdenv.hostPlatform.isDarwin;
 
   # Live-linked to the repo working tree: edits apply with no rebuild.
-  # Clone location differs per host: bare dir on Linux, ~/repos on macOS.
-  repoDir =
-    if pkgs.stdenv.hostPlatform.isDarwin
-    then "${config.home.homeDirectory}/repos/nixos-config"
-    else "${config.home.homeDirectory}/nixos-config";
+  repoDir = userConfig.dotfilesDirFor pkgs;
   opencodeRepoDir = "${repoDir}/home/ai-agents/opencode";
   # Standalone scripts repo, usable outside Nix too.
   scriptsDir = "${config.home.homeDirectory}/repos/scripts";

@@ -81,6 +81,33 @@
     userConfig = import ./lib/user.nix;
     siteConfig = import ./lib/site.nix;
 
+    # Basic Memory is pinned in two places: the guest uvx command and the
+    # generated-config template. Keep them equal; renderer --check already
+    # ties the template to the generated opencode.jsonc.
+    basicMemoryPin = file: text: let
+      matches = builtins.filter builtins.isList (
+        builtins.split "basic-memory@([A-Za-z0-9._+-]+)" text
+      );
+      versions = map (m: builtins.elemAt m 0) matches;
+      unique = nixpkgs.lib.unique versions;
+    in
+      if versions == []
+      then throw "version-pins: ${file} has no basic-memory@<version> pin"
+      else if builtins.length unique != 1
+      then throw "version-pins: ${file} must have a single basic-memory version, found: ${builtins.concatStringsSep ", " unique}"
+      else builtins.head unique;
+
+    basicMemoryGuestPin = basicMemoryPin "modules/agents/agentbox-guest.nix" (
+      builtins.readFile ./modules/agents/agentbox-guest.nix
+    );
+    basicMemoryTemplatePin = basicMemoryPin "home/ai-agents/opencode/opencode.template.jsonc" (
+      builtins.readFile ./home/ai-agents/opencode/opencode.template.jsonc
+    );
+    versionPinsCheck = pkgs:
+      if basicMemoryGuestPin != basicMemoryTemplatePin
+      then throw "version-pins: basic-memory pin mismatch: modules/agents/agentbox-guest.nix has ${basicMemoryGuestPin} but home/ai-agents/opencode/opencode.template.jsonc has ${basicMemoryTemplatePin}"
+      else pkgs.writeText "version-pins-check" "basic-memory@${basicMemoryGuestPin}\n";
+
     mkSystem = import ./lib/mkSystem.nix {
       inherit inputs userConfig siteConfig;
     };
@@ -120,9 +147,7 @@
       system: let
         extraPkgs = inputs.nix-packages.packages.${system} or {};
       in
-        # Drop proton-drive-cli: upstream meta only lists x86_64-linux,
-        # which breaks `nix flake check` on aarch64-darwin.
-        nixpkgs.lib.filterAttrs (name: _: name != "proton-drive-cli") extraPkgs
+        extraPkgs
         // {
           gcroots = import ./lib/gcroots.nix {
             inherit inputs;
@@ -186,6 +211,7 @@
       hostChecks
       // {
         formatting = treefmtEval.${system}.config.build.check self;
+        version-pins = versionPinsCheck pkgs;
         # Caveman protocol guard: the rule must survive any instruction-file trim.
         # The pre-commit hook and `just check` assert the same sentences.
         caveman = pkgs.runCommandLocal "caveman-protocol-guard" {} ''
