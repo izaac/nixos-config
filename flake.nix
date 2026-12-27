@@ -70,7 +70,8 @@
     nixpkgs,
     ...
   }: let
-    systems = ["x86_64-linux" "aarch64-darwin"];
+    supportedSystems = ["x86_64-linux" "aarch64-darwin"];
+    systems = supportedSystems;
     forEachSystem = nixpkgs.lib.genAttrs systems;
     mkPkgs = system:
       import nixpkgs {
@@ -122,6 +123,9 @@
 
     # Auto-discover hosts: any directory under hosts/ with a system.nix file
     # is automatically added to nixosConfigurations or darwinConfigurations.
+    # Every declared system must be in supportedSystems; an unsupported value
+    # fails eval naming the host and system instead of being silently dropped.
+    # Linux hosts become nixosConfigurations, Darwin hosts darwinConfigurations.
     # See docs/adding-a-host.md for the full guide.
     hostDirs =
       nixpkgs.lib.filterAttrs (_name: type: type == "directory")
@@ -130,16 +134,20 @@
     hostSystems =
       nixpkgs.lib.mapAttrs
       (
-        name: _:
-          import ./hosts/${name}/system.nix
+        name: _: let
+          system = import ./hosts/${name}/system.nix;
+        in
+          if builtins.elem system supportedSystems
+          then system
+          else throw "host-platform: host '${name}' declares unsupported system '${system}'; supported systems: ${nixpkgs.lib.concatStringsSep ", " supportedSystems}"
       )
       hostDirs;
 
-    nixosHosts = nixpkgs.lib.filterAttrs (_name: system: system == "x86_64-linux") hostSystems;
-    darwinHosts = nixpkgs.lib.filterAttrs (_name: system: system == "aarch64-darwin") hostSystems;
+    nixosHosts = nixpkgs.lib.filterAttrs (_name: system: nixpkgs.lib.hasSuffix "-linux" system) hostSystems;
+    darwinHosts = nixpkgs.lib.filterAttrs (_name: system: nixpkgs.lib.hasSuffix "-darwin" system) hostSystems;
 
-    nixosConfigurations = nixpkgs.lib.mapAttrs (name: _: mkSystem name "x86_64-linux") nixosHosts;
-    darwinConfigurations = nixpkgs.lib.mapAttrs (name: _: mkDarwin name) darwinHosts;
+    nixosConfigurations = nixpkgs.lib.mapAttrs (name: system: mkSystem name system) nixosHosts;
+    darwinConfigurations = nixpkgs.lib.mapAttrs (name: system: mkDarwin name system) darwinHosts;
   in {
     inherit nixosConfigurations darwinConfigurations;
 

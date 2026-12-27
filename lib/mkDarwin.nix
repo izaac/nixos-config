@@ -3,9 +3,9 @@
   inputs,
   userConfig,
   siteConfig,
-}: hostname:
+}: hostname: system:
 inputs.darwin.lib.darwinSystem {
-  system = "aarch64-darwin";
+  inherit system;
   specialArgs = {inherit inputs userConfig siteConfig;};
 
   modules = [
