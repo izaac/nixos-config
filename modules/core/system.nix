@@ -4,6 +4,7 @@
   ...
 }: let
   cfg = config.mySystem.core.system;
+  nixCaches = import ../../lib/nix-caches.nix;
 in {
   options.mySystem.core.system = {
     enable = lib.mkEnableOption "Core system basics (Time, Locales, Nix settings)";
@@ -23,12 +24,8 @@ in {
       sudo.enable = lib.mkForce false;
       sudo-rs.enable = lib.mkForce true;
 
-      # Distrust roots associated with leaked eMudhra intermediate CA private keys
-      # https://emudhra.we-have-a-problem.com/
-      pki.caCertificateBlacklist = [
-        "Comodo AAA Services root"
-        "emSign Root CA - G1"
-      ];
+      # Shared CA blacklist and pinned caches live in lib/nix-caches.nix.
+      pki.caCertificateBlacklist = nixCaches.caCertificateBlacklist;
     };
 
     # Nix Maintenance & Settings
@@ -45,16 +42,10 @@ in {
         accept-flake-config = false;
         # Explicitly lock substituters to prevent rogue cache injection.
         # Order matters: nixos first (fastest CDN), then third-party caches.
-        substituters = [
-          "https://cache.nixos.org"
-          "https://izaac-nix.cachix.org"
-          "https://noctalia.cachix.org"
-        ];
-        trusted-public-keys = [
-          "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
-          "izaac-nix.cachix.org-1:ff3lZcS/eWO6i3+BXAds6MbSnEzDe2HMWvTY2bcoXDk="
-          "noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4="
-        ];
+        # Linux adds the noctalia cache to the common pinned set.
+        substituters = nixCaches.common.substituters ++ nixCaches.noctalia.substituters;
+        trusted-public-keys =
+          nixCaches.common.trusted-public-keys ++ nixCaches.noctalia.trusted-public-keys;
         # Harden against slow or dead third-party caches
         connect-timeout = 5;
         download-attempts = 3;

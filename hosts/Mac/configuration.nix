@@ -3,7 +3,9 @@
   userConfig,
   inputs,
   ...
-}: {
+}: let
+  nixCaches = import ../../lib/nix-caches.nix;
+in {
   users.users.${userConfig.username} = {
     home = "/Users/${userConfig.username}";
     # zsh is the primary shell repo-wide; all aliases and tool integrations
@@ -86,27 +88,17 @@
     reattach = true;
   };
 
-  # Distrust roots associated with leaked eMudhra intermediate CA private keys
-  # https://emudhra.we-have-a-problem.com/
-  security.pki.caCertificateBlacklist = [
-    "Comodo AAA Services root"
-    "emSign Root CA - G1"
-  ];
+  security.pki.caCertificateBlacklist = nixCaches.caCertificateBlacklist;
 
   nix = {
     settings = {
       experimental-features = ["nix-command" "flakes"];
       trusted-users = ["root" userConfig.username];
-      # Same pinned cache list as the Linux hosts (modules/core/system.nix);
-      # the flake itself carries no nixConfig.
-      substituters = [
-        "https://cache.nixos.org"
-        "https://izaac-nix.cachix.org"
-      ];
-      trusted-public-keys = [
-        "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
-        "izaac-nix.cachix.org-1:ff3lZcS/eWO6i3+BXAds6MbSnEzDe2HMWvTY2bcoXDk="
-      ];
+      # Common pinned caches from lib/nix-caches.nix. Linux hosts add the
+      # noctalia cache, which serves a Linux-only shell; the flake itself
+      # carries no nixConfig.
+      substituters = nixCaches.common.substituters;
+      trusted-public-keys = nixCaches.common.trusted-public-keys;
     };
 
     # nix-darwin has no programs.nh module, so install the CLI directly and

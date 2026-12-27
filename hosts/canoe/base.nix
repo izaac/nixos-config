@@ -2,7 +2,9 @@
   pkgs,
   userConfig,
   ...
-}: {
+}: let
+  nixCaches = import ../../lib/nix-caches.nix;
+in {
   networking = {
     hostName = "canoe";
     networkmanager = {
@@ -42,12 +44,7 @@
 
   security.sudo-rs.wheelNeedsPassword = false;
 
-  # Distrust roots associated with leaked eMudhra intermediate CA private keys
-  # https://emudhra.we-have-a-problem.com/
-  security.pki.caCertificateBlacklist = [
-    "Comodo AAA Services root"
-    "emSign Root CA - G1"
-  ];
+  security.pki.caCertificateBlacklist = nixCaches.caCertificateBlacklist;
 
   environment.systemPackages = with pkgs; [
     git
