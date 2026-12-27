@@ -62,7 +62,11 @@ in {
 
   virtualisation.oci-containers.containers = {
     gluetun = {
-      image = "docker.io/qmcgaw/gluetun:latest";
+      # Pinned 2026-12-27 from :latest. Upstream only sets the version label
+      # to "latest", so the git revision db944d08c78bd9121cd114676cf9921f320780c0
+      # is the version identifier. Updates are intentional: re-query skopeo
+      # inspect for a fresh digest and bump this line by hand.
+      image = "docker.io/qmcgaw/gluetun@sha256:b404f9f1f56d4b53138615cba5b880434e4187f2cb4d1b64276a3e11b08fd12f";
       autoStart = false;
       environmentFiles = ["/var/lib/gluetun/gluetun.env"];
       extraOptions = [
@@ -77,7 +81,10 @@ in {
     # No ports and no network of its own: it lives in gluetun's namespace, so
     # anything it binds is only reachable through gluetun's published ports.
     qbittorrent = {
-      image = "lscr.io/linuxserver/qbittorrent:latest";
+      # Pinned 2026-12-27 from :latest (version 5.3.2_v2.1.3-ls497, revision
+      # e841c36d625e23aa6f89113acf0453629eea5859). Updates are intentional:
+      # re-query skopeo inspect for a fresh digest and bump this line by hand.
+      image = "lscr.io/linuxserver/qbittorrent@sha256:5f60c84225b8798b5e5d80773b5f9788858062ae925984be76718bea912f32a7";
       autoStart = false;
       dependsOn = ["gluetun"];
       extraOptions = [
@@ -98,7 +105,10 @@ in {
 
     # FlareSolverr: proxy service to bypass Cloudflare protection on indexers.
     flaresolverr = {
-      image = "ghcr.io/flaresolverr/flaresolverr:latest";
+      # Pinned 2026-12-27 from :latest (version v3.5.2, revision
+      # 93125d6ea6956906c8dfa29e169b2dc67d993dc3). Updates are intentional:
+      # re-query skopeo inspect for a fresh digest and bump this line by hand.
+      image = "ghcr.io/flaresolverr/flaresolverr@sha256:c80ae007ce2ccdcd217a12426e4f039ef763ff90738c808d38810c3e59323767";
       autoStart = false;
       ports = [
         "8191:8191"
