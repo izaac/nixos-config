@@ -4,6 +4,7 @@
 {lib, ...}: {
   mySystem = {
     core = {
+      adb.enable = lib.mkDefault false;
       audio.enable = lib.mkDefault false;
       bluetooth.enable = lib.mkDefault false;
       codecs.enable = lib.mkDefault false;
@@ -17,6 +18,7 @@
       sops.enable = lib.mkDefault false;
       system.enable = lib.mkDefault true;
       usb-fixes.enable = lib.mkDefault false;
+      "usb-hang-watchdog".enable = lib.mkDefault false;
       user.enable = lib.mkDefault true;
       theme.enable = lib.mkDefault false;
       home-manager.enable = lib.mkDefault true;

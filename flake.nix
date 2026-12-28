@@ -82,6 +82,53 @@
     userConfig = import ./lib/user.nix;
     siteConfig = import ./lib/site.nix;
 
+    coreModules = import ./lib/core-modules.nix;
+
+    # Basenames (minus .nix) of modules/core/default.nix imports.
+    coreDefaultImports =
+      builtins.map (
+        path:
+          nixpkgs.lib.removeSuffix ".nix" (builtins.baseNameOf (builtins.toString path))
+      )
+      (import ./modules/core/default.nix).imports;
+
+    # Keep modules/core/default.nix imports and lib/core-modules.nix in sync.
+    coreModulesSyncCheck = pkgs:
+      if
+        builtins.sort builtins.lessThan coreDefaultImports
+        != builtins.sort builtins.lessThan coreModules.all
+      then throw "core-modules-sync: modules/core/default.nix imports [${nixpkgs.lib.concatStringsSep ", " coreDefaultImports}] but lib/core-modules.nix all has [${nixpkgs.lib.concatStringsSep ", " coreModules.all}]"
+      else pkgs.writeText "core-modules-sync-check" "ok\n";
+
+    profileCoreModules = profile: let
+      evaluated = (import profile) {inherit (nixpkgs) lib;};
+    in
+      builtins.attrNames evaluated.mySystem.core;
+
+    coreProfileCoverageMismatches = let
+      expected = builtins.sort builtins.lessThan coreModules.profileManaged;
+      # Covers core-managing profiles (workstation, server); laptop.nix is excluded (no mySystem.core enables).
+      profiles = {
+        workstation = ./modules/profiles/workstation.nix;
+        server = ./modules/profiles/server.nix;
+      };
+      check = name: let
+        actual = builtins.sort builtins.lessThan (profileCoreModules profiles.${name});
+        format = names: nixpkgs.lib.concatStringsSep ", " names;
+      in
+        if actual == expected
+        then null
+        else "${name}: missing [${format (builtins.filter (m: !(builtins.elem m actual)) expected)}], unexpected [${format (builtins.filter (m: !(builtins.elem m expected)) actual)}]";
+      results = builtins.filter (x: x != null) (builtins.map check (builtins.attrNames profiles));
+    in
+      results;
+
+    # Require workstation and server profiles to decide every profile-managed module.
+    coreProfileCoverageCheck = pkgs:
+      if coreProfileCoverageMismatches != []
+      then throw "core-profile-coverage: ${nixpkgs.lib.concatStringsSep "; " coreProfileCoverageMismatches}"
+      else pkgs.writeText "core-profile-coverage-check" "ok\n";
+
     # Basic Memory is pinned in two places: the guest uvx command and the
     # generated-config template. Keep them equal; renderer --check already
     # ties the template to the generated opencode.jsonc.
@@ -241,6 +288,8 @@
         formatting = treefmtEval.${system}.config.build.check self;
         version-pins = versionPinsCheck pkgs;
         vm-nixpkgs-pin = vmNixpkgsPinCheck pkgs;
+        core-modules-sync = coreModulesSyncCheck pkgs;
+        core-profile-coverage = coreProfileCoverageCheck pkgs;
         # Caveman protocol guard: the rule must survive any instruction-file trim.
         # The pre-commit hook and `just check` assert the same sentences.
         caveman = pkgs.runCommandLocal "caveman-protocol-guard" {} ''
