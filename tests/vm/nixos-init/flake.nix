@@ -2,8 +2,9 @@
   description = "VM test: NixOS 26.11 with nixos-init on a LUKS root";
 
   # Pinned to the same nixpkgs rev as the repo flake.lock so the test runs
-  # standalone, without adding inputs to the main flake. Bump both together.
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/dd3cfcafd3168dacca0c76edcb40f60247041ade";
+  # standalone, without adding inputs to the main flake. Keep both in sync
+  # with `just sync-vm-test`; the root `vm-nixpkgs-pin` check enforces it.
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/a349d4b3ce421fa2a68b233bf13609665ebf0884";
 
   outputs = {nixpkgs, ...}: let
     system = "x86_64-linux";

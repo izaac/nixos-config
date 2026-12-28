@@ -109,6 +109,26 @@
       then throw "version-pins: basic-memory pin mismatch: modules/agents/agentbox-guest.nix has ${basicMemoryGuestPin} but home/ai-agents/opencode/opencode.template.jsonc has ${basicMemoryTemplatePin}"
       else pkgs.writeText "version-pins-check" "basic-memory@${basicMemoryGuestPin}\n";
 
+    # The standalone VM test flake pins nixpkgs by rev. Keep it equal to the
+    # root flake.lock so the test exercises the same channel as the hosts.
+    # `just sync-vm-test` updates both the url and the nested lock.
+    # Coupling note: the root nixpkgs input is a channel tarball; its
+    # locked.rev must still be a reachable github commit so the VM flake's
+    # github:<rev> pin can lock.
+    vmTestFlakeText = builtins.readFile ./tests/vm/nixos-init/flake.nix;
+    vmTestPinMatches = builtins.filter builtins.isList (
+      builtins.split "github:NixOS/nixpkgs/([0-9a-f]+)" vmTestFlakeText
+    );
+    vmTestNixpkgsRev =
+      if builtins.length vmTestPinMatches != 1
+      then throw "vm-nixpkgs-pin: tests/vm/nixos-init/flake.nix must have exactly one nixpkgs pin, found ${toString (builtins.length vmTestPinMatches)}"
+      else builtins.elemAt (builtins.head vmTestPinMatches) 0;
+    rootNixpkgsRev = (builtins.fromJSON (builtins.readFile ./flake.lock)).nodes.nixpkgs.locked.rev;
+    vmNixpkgsPinCheck = pkgs:
+      if vmTestNixpkgsRev != rootNixpkgsRev
+      then throw "vm-nixpkgs-pin: tests/vm/nixos-init/flake.nix pins nixpkgs ${vmTestNixpkgsRev} but flake.lock has ${rootNixpkgsRev}; run 'just sync-vm-test'"
+      else pkgs.writeText "vm-nixpkgs-pin-check" "${vmTestNixpkgsRev}\n";
+
     mkSystem = import ./lib/mkSystem.nix {
       inherit inputs userConfig siteConfig;
     };
@@ -220,6 +240,7 @@
       // {
         formatting = treefmtEval.${system}.config.build.check self;
         version-pins = versionPinsCheck pkgs;
+        vm-nixpkgs-pin = vmNixpkgsPinCheck pkgs;
         # Caveman protocol guard: the rule must survive any instruction-file trim.
         # The pre-commit hook and `just check` assert the same sentences.
         caveman = pkgs.runCommandLocal "caveman-protocol-guard" {} ''

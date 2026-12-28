@@ -76,15 +76,46 @@ vm-nixos-init:
 clean:
         nh clean all --keep 5
 
+# Sync the standalone VM test flake nixpkgs pin to the root flake.lock and re-lock it
+sync-vm-test:
+        #!/usr/bin/env bash
+        set -euo pipefail
+        dir="tests/vm/nixos-init"
+        rev="$(nix eval --raw --impure --expr '(builtins.fromJSON (builtins.readFile ./flake.lock)).nodes.nixpkgs.locked.rev')"
+        if [ -z "$rev" ] || [ "$rev" = "null" ]; then
+            echo "sync-vm-test: flake.lock has no nixpkgs rev" >&2
+            exit 1
+        fi
+        backup="$(mktemp -d)"
+        cp "$dir/flake.nix" "$backup/flake.nix"
+        if [ -f "$dir/flake.lock" ]; then
+            cp "$dir/flake.lock" "$backup/flake.lock"
+        fi
+        cleanup() {
+            status=$?
+            if [ "$status" -ne 0 ]; then
+                cp "$backup/flake.nix" "$dir/flake.nix"
+                if [ -f "$backup/flake.lock" ]; then
+                    cp "$backup/flake.lock" "$dir/flake.lock"
+                fi
+            fi
+            rm -rf "$backup"
+        }
+        trap cleanup EXIT
+        perl -pi -e "s|github:NixOS/nixpkgs/[0-9a-f]+|github:NixOS/nixpkgs/${rev}|g" "$dir/flake.nix"
+        nix flake lock "./$dir"
+
 # Update the whole jungle (Flake Update)
 up:
         nix flake update
+        just sync-vm-test
         just gcroots
         {{ if os() == "macos" { "just ensure-builder && nh darwin switch .#Mac" } else { "nh os switch ." } }}
 
 # Update only the nixpkgs input (full channel bump) and switch
 up-nixpkgs:
         nix flake update nixpkgs
+        just sync-vm-test
         just gcroots
         {{ if os() == "macos" { "just ensure-builder && nh darwin switch .#Mac" } else { "nh os switch ." } }}
 
