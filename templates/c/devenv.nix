@@ -12,26 +12,27 @@
   };
 
   # https://devenv.sh/packages/
-  packages = with pkgs; [
-    # Build tools
-    cmake
-    ninja
-    pkg-config
-    gnumake
+  packages = with pkgs;
+    [
+      # Build tools
+      cmake
+      ninja
+      pkg-config
+      gnumake
 
-    # Debugging
-    gdb
-    valgrind
+      # Debugging
+      gdb
 
-    # Common libraries (add/remove as needed per project)
-    openssl
-    zlib
-    curl
-    sqlite
+      # Common libraries (add/remove as needed per project)
+      openssl
+      zlib
+      curl
+      sqlite
 
-    # Documentation
-    doxygen
-  ];
+      # Documentation
+      doxygen
+    ]
+    ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [valgrind];
 
   # https://devenv.sh/scripts/
   scripts = {

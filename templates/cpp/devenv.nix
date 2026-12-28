@@ -12,36 +12,37 @@
   };
 
   # https://devenv.sh/packages/
-  packages = with pkgs; [
-    # Build tools
-    cmake
-    ninja
-    pkg-config
-    gnumake
+  packages = with pkgs;
+    [
+      # Build tools
+      cmake
+      ninja
+      pkg-config
+      gnumake
 
-    # Clang toolchain (preferred for modern C++)
-    clang
-    clang-tools # clangd (LSP), clang-format, clang-tidy
-    lldb
+      # Clang toolchain (preferred for modern C++)
+      clang
+      clang-tools # clangd (LSP), clang-format, clang-tidy
+      lldb
 
-    # Alternative: GCC toolchain
-    # gcc
-    # gdb
+      # Alternative: GCC toolchain
+      # gcc
+      # gdb
 
-    # Analysis tools
-    valgrind
-    cppcheck
+      # Analysis tools
+      cppcheck
 
-    # Common libraries (add/remove as needed per project)
-    openssl
-    zlib
-    curl
-    sqlite
-    boost
+      # Common libraries (add/remove as needed per project)
+      openssl
+      zlib
+      curl
+      sqlite
+      boost
 
-    # Documentation
-    doxygen
-  ];
+      # Documentation
+      doxygen
+    ]
+    ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [valgrind];
 
   # https://devenv.sh/scripts/
   scripts = {

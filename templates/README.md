@@ -172,6 +172,8 @@ watch  # Run bacon (background checker)
 - Common libraries: openssl, zlib, curl, sqlite
 - Pre-configured scripts: `build`, `clean`, `test`, `debug`
 
+**Note:** valgrind is Linux-only and not available on macOS.
+
 **Usage:**
 
 ```bash
@@ -200,6 +202,8 @@ debug  # launch gdb
 - Common libraries: openssl, zlib, curl, sqlite, boost
 - Analysis: valgrind, cppcheck
 - Pre-configured scripts: `build`, `clean`, `test`, `debug`, `format`, `lint`
+
+**Note:** valgrind is Linux-only and not available on macOS.
 
 **Usage:**
 
