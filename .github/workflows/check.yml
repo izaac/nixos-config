@@ -1,23 +1,16 @@
 name: Cave-Check
+# CI runs on every push/PR to main so nothing bypasses the checks.
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths:
-      - '**/*.nix'
-      - '**/*.md'
-      - 'flake.lock'
-      - '.github/workflows/check.yml'
   pull_request:
     branches: [main]
-    paths:
-      - '**/*.nix'
-      - '**/*.md'
-      - 'flake.lock'
-      - '.github/workflows/check.yml'
 jobs:
   check-stones:
     runs-on: ubuntu-latest
+    # sudo validation is host-only (needs the live sudo-readonly ruleset)
+    # and stays a manual just recipe (just validate-sudo).
     steps:
       - name: Fetch Cave
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -33,5 +26,13 @@ jobs:
         uses: cachix/install-nix-action@e4f4bde15728394ded896ef07491a85f2eb24956 # v31
         with:
           nix_path: nixpkgs=channel:nixos-unstable
+      # No Nix store cache on purpose: this repo is public but fetches a private
+      # input (claude-skills). Fork PRs can restore base-branch Actions caches, so
+      # caching /nix would leak that private source. Only add a cache if the repo
+      # goes private or the private input is removed.
       - name: Magic Eye (nix flake check — treefmt + linters)
         run: nix flake check
+      - name: Road-mode tests (offline, no sudo)
+        run: nix run nixpkgs#just -- road-test
+      - name: Agentbox round-trip tests (offline, no VM)
+        run: nix run nixpkgs#just -- agentbox-test
