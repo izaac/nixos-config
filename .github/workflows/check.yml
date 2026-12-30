@@ -13,9 +13,9 @@ jobs:
     # and stays a manual just recipe (just validate-sudo).
     steps:
       - name: Fetch Cave
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - name: Cave Key (ssh for private claude-skills input)
-        uses: webfactory/ssh-agent@a6f90b1f127823b31d4d4a8d96047790581349bd # v0.9.1
+        uses: webfactory/ssh-agent@e83874834305fe9a4a2997156cb26c5de65a8555 # v0.10.0
         with:
           ssh-private-key: ${{ secrets.CLAUDE_SKILLS_DEPLOY_KEY }}
       - name: Trust GitHub host
