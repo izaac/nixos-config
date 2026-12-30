@@ -30,6 +30,22 @@
       else "exec ${lib.getExe pkgs.pinentry-curses} \"$@\""
     }
   '';
+  # nixpkgs' gprconfig knowledge base locates the Ada runtime through
+  # ../nix-support/gprconfig-gnat-unwrapped relative to the directory where
+  # gnatmake is found on PATH. In a user profile (a symlink farm) that
+  # sibling directory does not exist, so gprconfig reports no native Ada
+  # toolchain. Prepending the GNAT wrapper's store bin dir inside the gpr
+  # tools makes the lookup succeed regardless of how PATH is assembled.
+  gprbuildNixFixed = pkgs.symlinkJoin {
+    name = "gprbuild-nixfix-${pkgs.gprbuild.version}";
+    paths = [ pkgs.gprbuild ];
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    postBuild = ''
+      for tool in gprbuild gprconfig gprclean gprls gprinstall; do
+        wrapProgram "$out/bin/$tool" --prefix PATH : ${pkgs.gnat}/bin
+      done
+    '';
+  };
 in {
   home = {
     # Credential hardening that applies on NixOS and macOS alike. The agent
@@ -58,6 +74,16 @@ in {
         nodejs
         python3
         uv # Python toolchain manager; drives the basic-memory MCP via uvx
+
+        # Ada toolchain: Alire crate manager with nixpkgs GNAT and GPRbuild.
+        # Alire's toolchain assistant stays disabled so it uses these instead
+        # of downloading its own compiler binaries.
+        alire
+        # hiPrio: the GNAT wrapper also ships gcc/g++, which conflicts with the
+        # plain gcc wrapper above. Both are the same GCC version, so let the
+        # Ada-capable one win; gprbuild needs an Ada-enabled gcc on PATH.
+        (lib.hiPrio gnat)
+        gprbuildNixFixed
 
         # --- LSPs & LINTERS ---
         bash-language-server
@@ -119,6 +145,22 @@ in {
         key = userConfig.gitKey;
         signByDefault = true;
       };
+
+      # Ada projects use a personal email; work repos keep the global identity.
+      includes = [
+        {
+          condition = "gitdir:~/repos/tui/";
+          contents = {
+            user.email = "izaac@linux.com";
+          };
+        }
+        {
+          condition = "gitdir:~/repos/tui-ping/";
+          contents = {
+            user.email = "izaac@linux.com";
+          };
+        }
+      ];
 
       # Everything else moves into 'settings'
       settings = {
