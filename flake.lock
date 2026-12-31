@@ -586,11 +586,11 @@
     "tui": {
       "flake": false,
       "locked": {
-        "lastModified": 1798684771,
-        "narHash": "sha256-C5cGC/PfXkm2/LaCNkC05IpYoxLNN1OOBk6D2c5b80Y=",
+        "lastModified": 1798742367,
+        "narHash": "sha256-t2t9Xv2bOH3Wocx5MV0eGlZLjn4uenFJ7wEwPV/bliM=",
         "owner": "izaac",
         "repo": "tui",
-        "rev": "9714596bc66bdae52773d80ca36f0984bc6c6616",
+        "rev": "099e66c6f4b75511d159e093a7130401b7929826",
         "type": "github"
       },
       "original": {
@@ -607,11 +607,11 @@
         "tui": "tui"
       },
       "locked": {
-        "lastModified": 1798685267,
-        "narHash": "sha256-CCheDdRS5JZbyOxtJOTkq77KS8uGvqv8jbGUe1lJEGE=",
+        "lastModified": 1798742628,
+        "narHash": "sha256-b6h8+5HKT4Dc2XkHOetEJULTzoY/vXw3XnhgbS7PkOw=",
         "owner": "izaac",
         "repo": "tui-ping",
-        "rev": "7440c5e240140906416206c31fce6ab12589ef59",
+        "rev": "5abc129c764c0223cdd22c24e9665d7193eba2d2",
         "type": "github"
       },
       "original": {
