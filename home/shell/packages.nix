@@ -56,6 +56,11 @@ in {
       ripgrep
       ast-grep
 
+      # --- EDITORS & LSP ---
+      # Ada Language Server from izaac/nix-packages (prebuilt, GPL-3.0);
+      # used by Helix and Neovim via ada_ls. Also gets the Ada toolchain.
+      inputs.nix-packages.packages.${system}."ada-language-server"
+
       # --- DISK & FILE USAGE ---
       dust
       gdu # diskonaut not in nixpkgs; gdu kept

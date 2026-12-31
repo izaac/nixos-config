@@ -94,6 +94,10 @@ in {
         gopls # Go LSP
         typescript-language-server # JS/TS LSP
         taplo # TOML LSP + formatter
+      ]
+      ++ lib.optionals (isWorkstation && !pkgs.stdenv.hostPlatform.isDarwin) [
+        # Ada debugger on Linux; macOS uses lldb (gdb needs codesigning there).
+        gdb
       ];
 
     file = {

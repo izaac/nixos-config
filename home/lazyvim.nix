@@ -147,6 +147,29 @@
       }
     '';
 
+    # Ada: Ada Language Server comes from izaac/nix-packages and is on PATH
+    # (home/shell/packages.nix); ada_ls is the nvim-lspconfig server name and
+    # finds the project via alire.toml or *.gpr root patterns. The treesitter
+    # parser adds Ada syntax highlighting. No LazyVim extra exists for Ada.
+    "nvim/lua/plugins/ada.lua".text = ''
+      return {
+        {
+          "neovim/nvim-lspconfig",
+          opts = {
+            servers = {
+              ada_ls = {},
+            },
+          },
+        },
+        {
+          "nvim-treesitter/nvim-treesitter",
+          opts = {
+            ensure_installed = { "ada" },
+          },
+        },
+      }
+    '';
+
     # Align the Nix tooling with the rest of the repo. The lang.nix extra
     # defaults to the nil_ls language server and the nixfmt formatter, but the
     # CLI, treefmt and pre-commit hooks all use nixd (eval-aware, installed via
