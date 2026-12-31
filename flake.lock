@@ -630,11 +630,11 @@
         "tui": "tui_2"
       },
       "locked": {
-        "lastModified": 1798749896,
-        "narHash": "sha256-5tdFk9vfjg+4rpUDnDDXex4eP5rTQGbxvpUKm8ko2L0=",
+        "lastModified": 1798755773,
+        "narHash": "sha256-2fqm3RiSe4VF3hcgM8QCsEXED1BDjzAXOaSJm7sMwwE=",
         "owner": "izaac",
         "repo": "tui-ping",
-        "rev": "be2906a90a56f6ad10057c10032161cefa90dd6d",
+        "rev": "b9eeb9568b616637e0db8e1c4a2cef97e9a08675",
         "type": "github"
       },
       "original": {
