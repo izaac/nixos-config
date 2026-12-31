@@ -46,6 +46,18 @@
       done
     '';
   };
+  # Ada Language Server's embedded GPR2 has its own compiler knowledge base
+  # that does not know nixpkgs' wrapped GNAT, so loading any library project
+  # fails with "libraries are not supported on this platform". Generate the
+  # toolchain configuration project with our gprconfig (nixpkgs-gnat KB) and
+  # point ALS at it via ~/.config/als/config.json.
+  alsGprConfig = pkgs.runCommand "als-gpr-toolchain.cgpr" {} ''
+    # Prepend the gnat wrapper store bin so gprconfig's KB finds nix-support.
+    export PATH="${pkgs.gprbuild}/bin:${pkgs.gnat}/bin:$PATH"
+    gprconfig --batch --config=Ada
+    mkdir -p "$out"
+    cp default.cgpr "$out/default.cgpr"
+  '';
 in {
   home = {
     # Credential hardening that applies on NixOS and macOS alike. The agent
@@ -135,6 +147,11 @@ in {
         }
       '';
     };
+  };
+
+  # Point ALS (Helix, Neovim, Zed) at the generated nix toolchain config.
+  xdg.configFile."als/config.json".text = builtins.toJSON {
+    gprConfigurationFile = "${alsGprConfig}/default.cgpr";
   };
 
   # --- GIT CONFIGURATION (25.11 FIXED) ---
