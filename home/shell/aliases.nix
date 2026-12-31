@@ -17,6 +17,9 @@
       hex = "hexyl";
       md = "mdcat";
 
+      # --- DISK USAGE ---
+      tdu = "tui_du";
+
       # --- NETWORK ---
       mtr = "trip";
       ping = "tui_ping";

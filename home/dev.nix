@@ -181,6 +181,12 @@ in {
             user.email = "izaac@linux.com";
           };
         }
+        {
+          condition = "gitdir:~/repos/tui-du/";
+          contents = {
+            user.email = "izaac@linux.com";
+          };
+        }
       ];
 
       # Everything else moves into 'settings'

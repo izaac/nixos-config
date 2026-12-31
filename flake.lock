@@ -411,6 +411,7 @@
         "sops-nix": "sops-nix",
         "stylix": "stylix",
         "treefmt-nix": "treefmt-nix",
+        "tui-du": "tui-du",
         "tui-ping": "tui-ping"
       }
     },
@@ -586,17 +587,38 @@
     "tui": {
       "flake": false,
       "locked": {
-        "lastModified": 1798749829,
-        "narHash": "sha256-squCqECaBFvCuuL4eVjlMBo2CEtkHG+C5kuGgn9pHmA=",
+        "lastModified": 1798750957,
+        "narHash": "sha256-gWLIrhK04o9p/3+1Por2z+JhEuSAAFZ5B8eZTpb3f2A=",
         "owner": "izaac",
         "repo": "tui",
-        "rev": "6a9310e51958d14988cc884f9960fd7acfa10eb1",
+        "rev": "540d7fbb31098772a10e6f0739fdc881acd664b9",
         "type": "github"
       },
       "original": {
         "owner": "izaac",
-        "ref": "v0.2.0",
+        "ref": "v0.2.1",
         "repo": "tui",
+        "type": "github"
+      }
+    },
+    "tui-du": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "tui": "tui"
+      },
+      "locked": {
+        "lastModified": 1798755031,
+        "narHash": "sha256-/zSbFiYRr8HHyb4eAjgXLsNBs7oTqy56Uh+OEwWsNJ4=",
+        "owner": "izaac",
+        "repo": "tui-du",
+        "rev": "421f37d4b417c83a4dc19afdbf305f29f7f87f23",
+        "type": "github"
+      },
+      "original": {
+        "owner": "izaac",
+        "repo": "tui-du",
         "type": "github"
       }
     },
@@ -605,7 +627,7 @@
         "nixpkgs": [
           "nixpkgs"
         ],
-        "tui": "tui"
+        "tui": "tui_2"
       },
       "locked": {
         "lastModified": 1798749896,
@@ -618,6 +640,23 @@
       "original": {
         "owner": "izaac",
         "repo": "tui-ping",
+        "type": "github"
+      }
+    },
+    "tui_2": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798749829,
+        "narHash": "sha256-squCqECaBFvCuuL4eVjlMBo2CEtkHG+C5kuGgn9pHmA=",
+        "owner": "izaac",
+        "repo": "tui",
+        "rev": "6a9310e51958d14988cc884f9960fd7acfa10eb1",
+        "type": "github"
+      },
+      "original": {
+        "owner": "izaac",
+        "ref": "v0.2.0",
+        "repo": "tui",
         "type": "github"
       }
     }

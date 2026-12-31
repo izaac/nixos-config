@@ -65,6 +65,7 @@ in {
       dust
       gdu # diskonaut not in nixpkgs; gdu kept
       duf
+      tui-du # Ada dust-style disk usage viewer (github:izaac/tui-du); tdu alias
 
       # --- VIEWERS & PAGERS ---
       viddy
