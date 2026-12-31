@@ -38,8 +38,8 @@
   # tools makes the lookup succeed regardless of how PATH is assembled.
   gprbuildNixFixed = pkgs.symlinkJoin {
     name = "gprbuild-nixfix-${pkgs.gprbuild.version}";
-    paths = [ pkgs.gprbuild ];
-    nativeBuildInputs = [ pkgs.makeWrapper ];
+    paths = [pkgs.gprbuild];
+    nativeBuildInputs = [pkgs.makeWrapper];
     postBuild = ''
       for tool in gprbuild gprconfig gprclean gprls gprinstall; do
         wrapProgram "$out/bin/$tool" --prefix PATH : ${pkgs.gnat}/bin
