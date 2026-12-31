@@ -19,7 +19,7 @@
 
       # --- NETWORK ---
       mtr = "trip";
-      ping = "gping";
+      ping = "tui_ping";
       dig = "doggo";
 
       # --- SYSTEM & MONITORING ---

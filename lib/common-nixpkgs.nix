@@ -5,6 +5,7 @@ inputs: {
     config.allowUnfree = true;
     overlays = [
       (import ../overlays/opencode.nix inputs)
+      (import ../overlays/tui-ping.nix inputs)
     ];
   };
 }

@@ -410,7 +410,8 @@
         "nixpkgs": "nixpkgs_2",
         "sops-nix": "sops-nix",
         "stylix": "stylix",
-        "treefmt-nix": "treefmt-nix"
+        "treefmt-nix": "treefmt-nix",
+        "tui-ping": "tui-ping"
       }
     },
     "sops-nix": {
@@ -579,6 +580,43 @@
       "original": {
         "owner": "numtide",
         "repo": "treefmt-nix",
+        "type": "github"
+      }
+    },
+    "tui": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798684771,
+        "narHash": "sha256-C5cGC/PfXkm2/LaCNkC05IpYoxLNN1OOBk6D2c5b80Y=",
+        "owner": "izaac",
+        "repo": "tui",
+        "rev": "9714596bc66bdae52773d80ca36f0984bc6c6616",
+        "type": "github"
+      },
+      "original": {
+        "owner": "izaac",
+        "repo": "tui",
+        "type": "github"
+      }
+    },
+    "tui-ping": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "tui": "tui"
+      },
+      "locked": {
+        "lastModified": 1798685267,
+        "narHash": "sha256-CCheDdRS5JZbyOxtJOTkq77KS8uGvqv8jbGUe1lJEGE=",
+        "owner": "izaac",
+        "repo": "tui-ping",
+        "rev": "7440c5e240140906416206c31fce6ab12589ef59",
+        "type": "github"
+      },
+      "original": {
+        "owner": "izaac",
+        "repo": "tui-ping",
         "type": "github"
       }
     }

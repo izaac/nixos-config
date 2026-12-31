@@ -70,7 +70,7 @@ in {
 
       # --- NETWORK & DIAGNOSTICS ---
       trippy
-      gping
+      tui-ping # Ada ping monitor (github:izaac/tui-ping), replaces gping
       doggo # dog (rust) removed from nixpkgs as unmaintained+insecure
       lftp
       mosh
