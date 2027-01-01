@@ -52,6 +52,9 @@ npm-debug.log
 target/
 Cargo.lock # Keep this ONLY if you are building a specific Rust app here. For a config repo, it's usually noise.
 
+# SPARK build artifacts
+scripts/spark/obj/
+
 # Python
 __pycache__/
 *.pyc

@@ -2,12 +2,10 @@
 description: >-
   Visual evidence reviewer (the "eyes" seat). Reads screenshots, diagrams, and any image evidence
   and converts them into precise written claim cards for another agent to cross-check. Pairs with
-  the reviewer agent (MiniMax-M3, text reasoning, no vision) in a watch-each-other loop:
-  reviewer contests the cards, this agent re-examines and answers. Runs on the OpenCode Go vision
-  seat gpt-5.6-luna at 0.20 per million input tokens, so the visual half of the loop stays low-cost.
-  Use whenever evidence vs claimed results must be verified visually.
+  the text-only reviewer agent in a watch-each-other loop: reviewer contests the cards, this agent
+  re-examines and answers. Use whenever evidence vs claimed results must be verified visually.
 mode: subagent
-# OpenCode Go GPT-5.6 Luna: text, image, and PDF input, cheap vision-capable seat.
+# Vision-capable seat; model comes from the active profile in roles.toml.
 model: vercel/moonshotai/kimi-k3.1-pro
 permissions:
   - action: edit

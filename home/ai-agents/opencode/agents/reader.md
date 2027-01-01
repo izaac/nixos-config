@@ -1,6 +1,6 @@
 ---
 description: >-
-  Cheap bulk reader/distiller pinned to OpenCode Go hy4-flash (near-zero cost, 0-day retention).
+  Cheap bulk reader/distiller on the active profile's low-cost seat (token-pass: GLM-5.3 Flash).
   Turns big inputs (test output, logs, file inventories, long docs) into short capped cards before
   the parent reads them. Read-only and non-judgmental: NEVER use it for review, contradiction
   checks, or anything where a miss matters. It is allowed to be shallow; it is not allowed to be

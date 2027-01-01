@@ -1,7 +1,7 @@
 ---
 description: >-
   Small low-cost assistant for low-stakes work, quick Q&A, summaries, rewording, formatting, simple
-  lookups. Pinned to OpenCode Go hy4-flash (near-zero cost, 0-day retention). Bulk distillation
+  lookups. Runs on the active profile's low-cost seat (token-pass: GLM-5.3 Flash). Bulk distillation
   (logs, inventories, long docs) goes to the `reader` seat instead, which caps its output for parent
   context. NOT for architecture decisions, security-sensitive edits, verification, or anything where
   a wrong answer is expensive; keep those on the primary model.

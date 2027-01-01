@@ -14,14 +14,14 @@ Default profile is `token-pass` (Vercel AI Gateway savings seats). Profiles are 
 
 - `explore`, `general`: `deepseek-v4.1-flash-1214` (DeepSeek V4.1 Flash 1214). Search, bulk edits,
   runs.
-- `lite-assistant`, `reader`: `glm-5.3-flash` (near-zero). Q&A, formatting / bulk distillation. Never
-  review.
+- `lite-assistant`, `reader`: `glm-5.3-flash` (near-zero). Q&A, formatting / bulk distillation.
+  Never review.
 - `evidence-vision`: `kimi-k3.1-pro`. Images and PDFs to claim cards.
 - `reviewer`: `glm-5.3`. First-pass artifact and dispute checks, text only, max 5 tool calls.
 - `arbiter`: `kimi-k3.1-pro`. Disputes and the single foul-check. Never diagnoses or fixes.
 - `architect`: `glm-5.4`, then `glm-5.3-flash`. Stuck root-cause work.
-- `bedrock`, `bedrock-haiku`, `bedrock-opus`: fixed shared local Bedrock seats
-  (`claude-sonnet`, `claude-haiku`, `claude-opus`), identical across every profile.
+- `bedrock`, `bedrock-haiku`, `bedrock-opus`: fixed shared local Bedrock seats (`claude-sonnet`,
+  `claude-haiku`, `claude-opus`), identical across every profile.
 - Name the model in every task description: `agent` / Model Name.
 - Model/role pins are data-driven from `home/ai-agents/opencode/roles.toml`; the active profile is
   `--profile NAME` > `profile.local` selector > `default_profile`. Edit `roles.toml` then run
@@ -54,6 +54,8 @@ and worker:
   (rerunnable, no leftover processes, files, or state).
 - Never skip or weaken a test to go green; fix the code or the test honestly.
 - CI runs the full suite on every push for each supported platform.
+- Python tooling in `scripts/` is gated by strict ruff, mypy, and Hypothesis property tests via
+  `just opencode-check`, `just opencode-lint`, and `just opencode-property`.
 
 ## Shared session rules
 

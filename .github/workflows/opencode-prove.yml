@@ -1,0 +1,45 @@
+name: OpenCode Prove
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  prove:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      # DeterminateSystems nix-installer-action v23 installs a flakes-enabled
+      # Nix. nixpkgs (unstable) currently ships the gnat15Packages set with
+      # gnatprove; if a future nixpkgs drops it, pin a flake ref such as
+      # github:NixOS/nixpkgs/nixos-unstable in the nix shell command below.
+      - uses: DeterminateSystems/nix-installer-action@v23 # v23
+      - name: Run gnatprove
+        run: |
+          set -euo pipefail
+          nix shell nixpkgs#gnat15Packages.gnatprove nixpkgs#gnat15Packages.gnat nixpkgs#gnat15Packages.gprbuild nixpkgs#z3 nixpkgs#cvc5 -c gnatprove -P scripts/spark/prove.gpr --level=2 -j8 --timeout=5 2>&1 | tee prove.log
+      - name: Write proof summary
+        if: always()
+        run: |
+          set -euo pipefail
+          out=scripts/spark/obj/prove/gnatprove/gnatprove.out
+          if [ -f "$out" ]; then
+            {
+              echo "## SPARK proof summary"
+              echo '```text'
+              awk '/^Summary of SPARK analysis/,/^max steps used/' "$out"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No proof summary found at $out" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload gnatprove log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: gnatprove-log
+          path: prove.log
+          if-no-files-found: warn

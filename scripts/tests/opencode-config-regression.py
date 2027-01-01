@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Regression tests for the data-driven OpenCode renderer, validator, and
-profile switcher.
+"""Regression tests for the OpenCode renderer, validator, and profile switcher.
 
 Each test runs against a temporary copy of scripts/ and
 home/ai-agents/opencode/ so the tracked files are never touched.
 """
+
+from __future__ import annotations
 
 import re
 import shutil
@@ -14,6 +15,7 @@ import sys
 import tempfile
 import tomllib
 from pathlib import Path
+from typing import cast
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CONFIG_SRC = REPO_ROOT / "home/ai-agents/opencode"
@@ -24,16 +26,56 @@ SWITCH_SRC = REPO_ROOT / "scripts/switch-opencode-profile.py"
 PROFILES = ("token-pass", "vercel", "opencode-go")
 
 
-class TestFailure(Exception):
-    pass
+class TestFailureError(Exception):
+    """Raised when a regression assertion fails."""
 
 
-def expect(condition, message):
+def expect(condition: bool, message: str) -> None:
+    """Fail the current test when condition is false."""
     if not condition:
-        raise TestFailure(message)
+        raise TestFailureError(message)
 
 
-def make_fixture(root):
+def _dict(value: object, label: str) -> dict[object, object]:
+    expect(isinstance(value, dict), f"{label} must be a table")
+    return cast("dict[object, object]", value)
+
+
+def _str(value: object, label: str) -> str:
+    expect(isinstance(value, str), f"{label} must be a string")
+    return cast("str", value)
+
+
+def _list(value: object, label: str) -> list[object]:
+    expect(isinstance(value, list), f"{label} must be a list")
+    return cast("list[object]", value)
+
+
+def _str_map(value: object, label: str) -> dict[str, str]:
+    table = _dict(value, label)
+    result: dict[str, str] = {}
+    for key, item in table.items():
+        expect(isinstance(key, str), f"{label} keys must be strings")
+        result[cast("str", key)] = _str(item, f"{label}.{key}")
+    return result
+
+
+def _fallbacks(value: object, label: str) -> list[dict[str, str]]:
+    items = _list(value, label)
+    result: list[dict[str, str]] = []
+    for index, item in enumerate(items):
+        entry = _dict(item, f"{label}[{index}]")
+        result.append(
+            {
+                "from": _str(entry.get("from"), f"{label}[{index}].from"),
+                "to": _str(entry.get("to"), f"{label}[{index}].to"),
+            }
+        )
+    return result
+
+
+def make_fixture(root: Path) -> Path:
+    """Create a writable temporary copy of scripts and OpenCode config."""
     (root / "scripts").mkdir(parents=True)
     for src in (RENDERER_SRC, VALIDATOR_SRC, PROFILES_SRC, SWITCH_SRC):
         shutil.copyfile(src, root / "scripts" / src.name)
@@ -54,15 +96,18 @@ def make_fixture(root):
     return root
 
 
-def config_dir(fixture):
+def config_dir(fixture: Path) -> Path:
+    """Return the fixture OpenCode config directory."""
     return fixture / "home/ai-agents/opencode"
 
 
-def selector_path(fixture):
+def selector_path(fixture: Path) -> Path:
+    """Return the fixture selector path."""
     return config_dir(fixture) / "profile.local"
 
 
-def run_script(fixture, name, *args):
+def run_script(fixture: Path, name: str, *args: object) -> subprocess.CompletedProcess[str]:
+    """Run a fixture script with fixed argv and no shell."""
     return subprocess.run(
         [sys.executable, str(fixture / "scripts" / name), *map(str, args)],
         cwd=str(fixture),
@@ -72,11 +117,13 @@ def run_script(fixture, name, *args):
     )
 
 
-def render(fixture, *args):
+def render(fixture: Path, *args: object) -> subprocess.CompletedProcess[str]:
+    """Run the fixture renderer."""
     return run_script(fixture, "render-opencode-config.py", *args)
 
 
-def validate(fixture, *args):
+def validate(fixture: Path, *args: object) -> subprocess.CompletedProcess[str]:
+    """Run the fixture validator against the fixture config."""
     cfg = config_dir(fixture)
     return run_script(
         fixture,
@@ -87,53 +134,75 @@ def validate(fixture, *args):
     )
 
 
-def switch(fixture, *args):
+def switch(fixture: Path, *args: object) -> subprocess.CompletedProcess[str]:
+    """Run the fixture profile switcher."""
     return run_script(fixture, "switch-opencode-profile.py", *args)
 
 
-def load_roles(fixture):
-    return tomllib.loads((config_dir(fixture) / "roles.toml").read_text(encoding="utf-8"))
+def load_roles(fixture: Path) -> dict[object, object]:
+    """Parse the fixture roles.toml as an object-keyed table."""
+    return _dict(
+        tomllib.loads((config_dir(fixture) / "roles.toml").read_text(encoding="utf-8")),
+        "roles.toml",
+    )
 
 
-def default_profile(fixture):
-    return load_roles(fixture)["default_profile"]
+def default_profile(fixture: Path) -> str:
+    """Return the fixture default_profile value."""
+    return _str(load_roles(fixture).get("default_profile"), "default_profile")
 
 
-def active_agents(fixture, profile=None):
+def _profile_table(fixture: Path, profile: str) -> dict[object, object]:
+    profiles = _dict(load_roles(fixture).get("profiles"), "profiles")
+    return _dict(profiles.get(profile), f"profiles.{profile}")
+
+
+def active_agents(fixture: Path, profile: str | None = None) -> dict[str, str]:
+    """Return merged shared and profile seats for a fixture profile."""
+    name = profile if profile is not None else default_profile(fixture)
     roles = load_roles(fixture)
-    name = profile or roles["default_profile"]
-    agents = dict(roles["agents"])
-    agents.update(roles["profiles"][name]["agents"])
+    agents = _str_map(roles.get("agents"), "agents")
+    agents.update(_str_map(_profile_table(fixture, name).get("agents"), f"profiles.{name}.agents"))
     return agents
 
 
-def active_fallbacks(fixture, profile=None):
-    roles = load_roles(fixture)
-    name = profile or roles["default_profile"]
-    return roles["profiles"][name]["fallbacks"]
+def active_fallbacks(fixture: Path, profile: str | None = None) -> list[dict[str, str]]:
+    """Return fallback entries for a fixture profile."""
+    name = profile if profile is not None else default_profile(fixture)
+    return _fallbacks(
+        _profile_table(fixture, name).get("fallbacks"),
+        f"profiles.{name}.fallbacks",
+    )
 
 
-def active_primary(fixture, profile=None):
-    roles = load_roles(fixture)
-    name = profile or roles["default_profile"]
-    return roles["profiles"][name]["primary_model"]
+def active_primary(fixture: Path, profile: str | None = None) -> str:
+    """Return the primary model pin for a fixture profile."""
+    name = profile if profile is not None else default_profile(fixture)
+    return _str(
+        _profile_table(fixture, name).get("primary_model"),
+        f"profiles.{name}.primary_model",
+    )
 
 
-def read_text(path):
+def read_text(path: Path) -> str:
+    """Read a UTF-8 text file."""
     return path.read_text(encoding="utf-8")
 
 
-def write_text(path, text):
+def write_text(path: Path, text: str) -> None:
+    """Write a UTF-8 text file."""
     path.write_text(text, encoding="utf-8")
 
 
-def replace_once(path, old, new):
+def replace_once(path: Path, old: str, new: str) -> None:
+    """Replace exactly the first occurrence of old in path."""
     text = read_text(path)
     expect(old in text, f"fixture text not found in {path.name}: {old!r}")
     write_text(path, text.replace(old, new, 1))
 
 
-def replace_in_section(path, section_header, old, new):
+def replace_in_section(path: Path, section_header: str, old: str, new: str) -> None:
+    """Replace old inside the named TOML section."""
     text = read_text(path)
     start = text.index(section_header)
     end = text.find("\n[", start + len(section_header))
@@ -148,9 +217,13 @@ def replace_in_section(path, section_header, old, new):
     write_text(path, text[:start] + updated + text[end:])
 
 
-def replace_profile_agent(fixture, profile, seat, replacement):
+def replace_profile_agent(fixture: Path, profile: str, seat: str, replacement: str) -> None:
+    """Replace one profile seat pin in the fixture roles.toml."""
     roles_path = config_dir(fixture) / "roles.toml"
-    old_model = load_roles(fixture)["profiles"][profile]["agents"][seat]
+    old_model = _str_map(
+        _profile_table(fixture, profile).get("agents"),
+        f"profiles.{profile}.agents",
+    )[seat]
     replace_in_section(
         roles_path,
         f"[profiles.{profile}.agents]",
@@ -159,11 +232,13 @@ def replace_profile_agent(fixture, profile, seat, replacement):
     )
 
 
-def output_of(result):
+def output_of(result: subprocess.CompletedProcess[str]) -> str:
+    """Format a completed process for assertion messages."""
     return f"stdout={result.stdout!r} stderr={result.stderr!r}"
 
 
-def test_baseline_renderer_check():
+def test_baseline_renderer_check() -> None:
+    """Baseline renderer --check and validator pass on the fixture."""
     with tempfile.TemporaryDirectory() as tmp:
         fixture = make_fixture(Path(tmp))
         result = render(fixture, "--check")
@@ -172,7 +247,8 @@ def test_baseline_renderer_check():
         expect(valid.returncode == 0, "baseline validation should pass: " + output_of(valid))
 
 
-def test_all_profiles_render_and_validate():
+def test_all_profiles_render_and_validate() -> None:
+    """Every profile renders, checks, and validates with its own primary."""
     for profile in PROFILES:
         with tempfile.TemporaryDirectory() as tmp:
             fixture = make_fixture(Path(tmp))
@@ -192,14 +268,14 @@ def test_all_profiles_render_and_validate():
                 f"validate --profile {profile} should pass: " + output_of(valid),
             )
             expect(
-                f'"model": "{active_primary(fixture, profile)}"' in read_text(
-                    config_dir(fixture) / "opencode.jsonc"
-                ),
+                f'"model": "{active_primary(fixture, profile)}"'
+                in read_text(config_dir(fixture) / "opencode.jsonc"),
                 f"rendered config missing primary model for {profile}",
             )
 
 
-def test_stale_roles_model_fails():
+def test_stale_roles_model_fails() -> None:
+    """A stale roles.toml model fails renderer --check."""
     with tempfile.TemporaryDirectory() as tmp:
         fixture = make_fixture(Path(tmp))
         profile = default_profile(fixture)
@@ -209,7 +285,8 @@ def test_stale_roles_model_fails():
         expect(result.returncode != 0, "stale roles.toml model should fail --check")
 
 
-def test_stale_generated_config_model_fails():
+def test_stale_generated_config_model_fails() -> None:
+    """A stale generated opencode.jsonc model fails renderer --check."""
     with tempfile.TemporaryDirectory() as tmp:
         fixture = make_fixture(Path(tmp))
         old = active_agents(fixture)["reviewer"]
@@ -225,7 +302,8 @@ def test_stale_generated_config_model_fails():
         )
 
 
-def test_stale_agent_markdown_model_fails():
+def test_stale_agent_markdown_model_fails() -> None:
+    """A stale agent markdown model line fails renderer --check."""
     with tempfile.TemporaryDirectory() as tmp:
         fixture = make_fixture(Path(tmp))
         old = active_agents(fixture)["reviewer"]
@@ -241,13 +319,13 @@ def test_stale_agent_markdown_model_fails():
         )
 
 
-def test_unknown_agent_markdown_fails():
+def test_unknown_agent_markdown_fails() -> None:
+    """An agent markdown file with an unknown ID fails renderer --check."""
     with tempfile.TemporaryDirectory() as tmp:
         fixture = make_fixture(Path(tmp))
         write_text(
             config_dir(fixture) / "agents/ghost.md",
-            "---\ndescription: stray agent\nmode: subagent\n"
-            "model: opencode-go/minimax-m3\n---\n",
+            "---\ndescription: stray agent\nmode: subagent\nmodel: opencode-go/minimax-m3\n---\n",
         )
         result = render(fixture, "--check")
         expect(result.returncode != 0, "unknown agent markdown should fail --check")
@@ -257,7 +335,8 @@ def test_unknown_agent_markdown_fails():
         )
 
 
-def test_missing_model_inserted_then_check_passes():
+def test_missing_model_inserted_then_check_passes() -> None:
+    """A missing model line is inserted by render and then passes --check."""
     with tempfile.TemporaryDirectory() as tmp:
         fixture = make_fixture(Path(tmp))
         model = active_agents(fixture)["reviewer"]
@@ -283,7 +362,8 @@ def test_missing_model_inserted_then_check_passes():
         expect(after.returncode == 0, "--check should pass after insert: " + output_of(after))
 
 
-def test_profile_seat_mismatch_errors():
+def test_profile_seat_mismatch_errors() -> None:
+    """Missing and extra profile seats both fail with named errors."""
     with tempfile.TemporaryDirectory() as tmp:
         fixture = make_fixture(Path(tmp))
         profile = default_profile(fixture)
@@ -318,13 +398,12 @@ def test_profile_seat_mismatch_errors():
             )
 
 
-def test_wrong_provider_prefix_errors():
+def test_wrong_provider_prefix_errors() -> None:
+    """Wrong provider prefixes fail for both pins and fallbacks."""
     with tempfile.TemporaryDirectory() as tmp:
         fixture = make_fixture(Path(tmp))
         profile = default_profile(fixture)
-        replace_profile_agent(
-            fixture, profile, "explore", "opencode-go/deepseek-v4.1-flash"
-        )
+        replace_profile_agent(fixture, profile, "explore", "opencode-go/deepseek-v4.1-flash")
         result = render(fixture, "--check")
         expect(result.returncode != 0, "wrong provider prefix pin should fail")
         expect(
@@ -351,7 +430,8 @@ def test_wrong_provider_prefix_errors():
         )
 
 
-def test_shared_seat_provider_prefix_errors():
+def test_shared_seat_provider_prefix_errors() -> None:
+    """A shared seat carrying a profile provider prefix fails."""
     with tempfile.TemporaryDirectory() as tmp:
         fixture = make_fixture(Path(tmp))
         replace_once(
@@ -368,7 +448,8 @@ def test_shared_seat_provider_prefix_errors():
         )
 
 
-def test_selector_honored_by_render_and_validator():
+def test_selector_honored_by_render_and_validator() -> None:
+    """Renderer and validator follow the selector file over default_profile."""
     with tempfile.TemporaryDirectory() as tmp:
         fixture = make_fixture(Path(tmp))
         write_text(selector_path(fixture), "vercel\n")
@@ -385,7 +466,9 @@ def test_selector_honored_by_render_and_validator():
         rendered = render(fixture)
         expect(rendered.returncode == 0, "render should follow selector: " + output_of(rendered))
         check = render(fixture, "--check")
-        expect(check.returncode == 0, "render --check should pass for selector: " + output_of(check))
+        expect(
+            check.returncode == 0, "render --check should pass for selector: " + output_of(check)
+        )
         valid = validate(fixture)
         expect(valid.returncode == 0, "validator should pass for selector: " + output_of(valid))
         expect(
@@ -395,7 +478,8 @@ def test_selector_honored_by_render_and_validator():
         )
 
 
-def test_unknown_selector_lists_profiles_and_reset_hint():
+def test_unknown_selector_lists_profiles_and_reset_hint() -> None:
+    """Unknown selector contents fail and list valid profiles plus reset hint."""
     with tempfile.TemporaryDirectory() as tmp:
         fixture = make_fixture(Path(tmp))
         write_text(selector_path(fixture), "bogus\n")
@@ -405,20 +489,19 @@ def test_unknown_selector_lists_profiles_and_reset_hint():
             "bogus" in result.stderr
             and all(name in result.stderr for name in PROFILES)
             and "just opencode-switch reset" in result.stderr,
-            "unknown selector error should list profiles and reset hint: "
-            + output_of(result),
+            "unknown selector error should list profiles and reset hint: " + output_of(result),
         )
         valid = validate(fixture)
         expect(valid.returncode != 0, "unknown selector should fail validator")
         expect(
             all(name in valid.stderr for name in PROFILES)
             and "just opencode-switch reset" in valid.stderr,
-            "validator selector error should list profiles and reset hint: "
-            + output_of(valid),
+            "validator selector error should list profiles and reset hint: " + output_of(valid),
         )
 
 
-def test_profile_flag_overrides_selector():
+def test_profile_flag_overrides_selector() -> None:
+    """--profile overrides the selector file for renderer and validator."""
     with tempfile.TemporaryDirectory() as tmp:
         fixture = make_fixture(Path(tmp))
         write_text(selector_path(fixture), "opencode-go\n")
@@ -434,7 +517,8 @@ def test_profile_flag_overrides_selector():
         )
 
 
-def test_switch_rejects_unknown_name():
+def test_switch_rejects_unknown_name() -> None:
+    """Switching to an unknown profile fails without writing a selector."""
     with tempfile.TemporaryDirectory() as tmp:
         fixture = make_fixture(Path(tmp))
         result = switch(fixture, "nope")
@@ -449,19 +533,18 @@ def test_switch_rejects_unknown_name():
         )
 
 
-def test_switch_profile_and_reset():
+def test_switch_profile_and_reset() -> None:
+    """Switching writes the selector, renders, validates, and reset restores."""
     with tempfile.TemporaryDirectory() as tmp:
         fixture = make_fixture(Path(tmp))
         result = switch(fixture, "vercel")
         expect(result.returncode == 0, "switch vercel should pass: " + output_of(result))
         expect(
-            selector_path(fixture).exists()
-            and read_text(selector_path(fixture)) == "vercel\n",
+            selector_path(fixture).exists() and read_text(selector_path(fixture)) == "vercel\n",
             "switch should write vercel selector",
         )
         expect(
-            "restart opencode" in result.stdout
-            and "affects new sessions only" in result.stdout,
+            "restart opencode" in result.stdout and "affects new sessions only" in result.stdout,
             "switch should print restart reminder: " + output_of(result),
         )
         check = switch(fixture, "check")
@@ -493,7 +576,8 @@ def test_switch_profile_and_reset():
         )
 
 
-def test_switch_failure_rolls_back_selector():
+def test_switch_failure_rolls_back_selector() -> None:
+    """A failed switch removes the selector and restores the default profile."""
     with tempfile.TemporaryDirectory() as tmp:
         fixture = make_fixture(Path(tmp))
         scripts = fixture / "scripts"
@@ -528,7 +612,8 @@ def test_switch_failure_rolls_back_selector():
         )
 
 
-def test_validator_rejects_broken_reviewer_pin():
+def test_validator_rejects_broken_reviewer_pin() -> None:
+    """Validator rejects a broken reviewer model pin."""
     with tempfile.TemporaryDirectory() as tmp:
         fixture = make_fixture(Path(tmp))
         old = active_agents(fixture)["reviewer"]
@@ -542,7 +627,8 @@ def test_validator_rejects_broken_reviewer_pin():
         expect("reviewer" in result.stderr, "error should mention reviewer: " + output_of(result))
 
 
-def test_validator_rejects_broken_arbiter_pin():
+def test_validator_rejects_broken_arbiter_pin() -> None:
+    """Validator rejects a broken arbiter model pin."""
     with tempfile.TemporaryDirectory() as tmp:
         fixture = make_fixture(Path(tmp))
         old = active_agents(fixture)["arbiter"]
@@ -556,7 +642,8 @@ def test_validator_rejects_broken_arbiter_pin():
         expect("arbiter" in result.stderr, "error should mention arbiter: " + output_of(result))
 
 
-def test_validator_rejects_broken_fallback():
+def test_validator_rejects_broken_fallback() -> None:
+    """Validator rejects a fallback chain entry that drifted from roles.toml."""
     with tempfile.TemporaryDirectory() as tmp:
         fixture = make_fixture(Path(tmp))
         old = active_fallbacks(fixture)[0]["to"]
@@ -567,12 +654,16 @@ def test_validator_rejects_broken_fallback():
         )
         result = validate(fixture)
         expect(result.returncode != 0, "broken fallback chain should fail validation")
-        expect("fallback" in result.stderr.lower(), "error should mention fallback: " + output_of(result))
+        expect(
+            "fallback" in result.stderr.lower(),
+            "error should mention fallback: " + output_of(result),
+        )
 
 
-def strip_table(text, header):
+def strip_table(text: str, header: str) -> str:
+    """Remove the named TOML table from text."""
     lines = text.splitlines(keepends=True)
-    out = []
+    out: list[str] = []
     found = False
     skipping = False
     for line in lines:
@@ -589,17 +680,22 @@ def strip_table(text, header):
     return "".join(out)
 
 
-def test_validator_rejects_missing_validation_table():
+def test_validator_rejects_missing_validation_table() -> None:
+    """Validator rejects roles.toml without a [validation] table."""
     with tempfile.TemporaryDirectory() as tmp:
         fixture = make_fixture(Path(tmp))
         roles_path = config_dir(fixture) / "roles.toml"
         write_text(roles_path, strip_table(read_text(roles_path), "[validation]"))
         result = validate(fixture)
         expect(result.returncode != 0, "missing [validation] should fail validation")
-        expect("validation" in result.stderr, "error should mention validation: " + output_of(result))
+        expect(
+            "validation" in result.stderr,
+            "error should mention validation: " + output_of(result),
+        )
 
 
-def test_validator_rejects_malformed_validation_table():
+def test_validator_rejects_malformed_validation_table() -> None:
+    """Validator rejects a malformed validation.system_agents value."""
     with tempfile.TemporaryDirectory() as tmp:
         fixture = make_fixture(Path(tmp))
         roles_path = config_dir(fixture) / "roles.toml"
@@ -623,16 +719,28 @@ TESTS = [
     ("stale generated opencode.jsonc model fails --check", test_stale_generated_config_model_fails),
     ("stale agent markdown model fails --check", test_stale_agent_markdown_model_fails),
     ("unknown agent markdown fails --check", test_unknown_agent_markdown_fails),
-    ("missing model line inserted by render then passes", test_missing_model_inserted_then_check_passes),
+    (
+        "missing model line inserted by render then passes",
+        test_missing_model_inserted_then_check_passes,
+    ),
     ("profile seat mismatch fails", test_profile_seat_mismatch_errors),
     ("wrong provider prefix in pin and fallback fails", test_wrong_provider_prefix_errors),
     ("shared seat with provider prefix fails", test_shared_seat_provider_prefix_errors),
-    ("selector honored by render --check and validator", test_selector_honored_by_render_and_validator),
-    ("unknown selector lists profiles and reset hint", test_unknown_selector_lists_profiles_and_reset_hint),
+    (
+        "selector honored by render --check and validator",
+        test_selector_honored_by_render_and_validator,
+    ),
+    (
+        "unknown selector lists profiles and reset hint",
+        test_unknown_selector_lists_profiles_and_reset_hint,
+    ),
     ("--profile overrides selector", test_profile_flag_overrides_selector),
     ("switch rejects unknown profile name", test_switch_rejects_unknown_name),
     ("switch profile, status, check, reset", test_switch_profile_and_reset),
-    ("switch failure removes selector and restores default", test_switch_failure_rolls_back_selector),
+    (
+        "switch failure removes selector and restores default",
+        test_switch_failure_rolls_back_selector,
+    ),
     ("validator rejects broken reviewer pin", test_validator_rejects_broken_reviewer_pin),
     ("validator rejects broken arbiter pin", test_validator_rejects_broken_arbiter_pin),
     ("validator rejects broken fallback", test_validator_rejects_broken_fallback),
@@ -641,13 +749,14 @@ TESTS = [
 ]
 
 
-def main():
+def main() -> int:
+    """Run all regression tests and print a summary."""
     passed = 0
     failed = 0
     for name, test in TESTS:
         try:
             test()
-        except TestFailure as exc:
+        except TestFailureError as exc:
             failed += 1
             print(f"FAIL {name}: {exc}", file=sys.stderr)
         else:

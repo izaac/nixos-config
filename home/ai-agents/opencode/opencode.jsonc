@@ -237,8 +237,8 @@
       "model": "vercel/deepseek/deepseek-v4.1-flash-1214",
     },
 
-    // First-pass reviewer: MiniMax-M3 via Vercel AI Gateway.
-    // Independent model family from the DeepSeek workers and the SubQ primary.
+    // First-pass reviewer: GLM-5.3 in the token-pass profile (see roles.toml).
+    // Independent model family from the DeepSeek workers and the primary.
     // Pin form for opencode.jsonc "agents": "model" is a plain string and any
     // variant rides inside it as a "#variant" suffix. The schema entry for
     // agents ({Config.AgentEncoded}) allows exactly two shapes: that string, or a

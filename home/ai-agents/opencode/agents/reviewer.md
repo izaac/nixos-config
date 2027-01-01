@@ -7,7 +7,7 @@ description:
   read-only git inspection (git status, git diff, git log, git show, git blame, etc.). Do not invoke
   it on its own output.
 mode: subagent
-# OpenCode Go MiniMax-M3 (matches agents.reviewer in opencode.jsonc)
+# Model comes from the active profile in roles.toml (token-pass: GLM-5.3).
 model: vercel/zai/glm-5.3
 permissions:
   - action: edit

@@ -192,6 +192,31 @@
       inherit inputs userConfig siteConfig;
     };
 
+    # Nixpkgs gprconfig locates the GNAT knowledge base relative to the
+    # gnatmake bin dir on PATH. Wrap the gprbuild tools so the dev shell and
+    # the SPARK core derivation both resolve nixpkgs GNAT on Mac and Linux.
+    gprbuildNixFixed = pkgs:
+      pkgs.symlinkJoin {
+        name = "gprbuild-nixfix-${pkgs.gprbuild.version}";
+        paths = [pkgs.gprbuild];
+        postBuild = ''
+          # wrapProgram's exec -a "$0" segfaults Linux gprbuild, so replace
+          # the tools with plain wrappers that only prepend the GNAT bin dir.
+          for tool in gprbuild gprconfig gprclean gprls gprinstall; do
+            if [ -e "$out/bin/$tool" ]; then
+              target=$(readlink -f "$out/bin/$tool")
+              rm -f "$out/bin/$tool"
+              cat > "$out/bin/$tool" <<EOF
+          #!/bin/sh
+          export PATH='${pkgs.gnat}/bin':"\$PATH"
+          exec "$target" "\$@"
+          EOF
+              chmod +x "$out/bin/$tool"
+            fi
+          done
+        '';
+      };
+
     treefmtEval =
       forEachSystem (system:
         inputs.treefmt-nix.lib.evalModule (mkPkgs system) ./treefmt.nix);
@@ -249,12 +274,25 @@
 
     devShells = forEachSystem (system: let
       pkgs = mkPkgs system;
+      pythonTooling = pkgs.python3.withPackages (ps: [ps.json5 ps.hypothesis ps.mypy]);
     in {
       default = pkgs.mkShell {
         packages =
           [
             treefmtEval.${system}.config.build.wrapper
+            # Ada toolchain for the SPARK core work.
+            (nixpkgs.lib.hiPrio pkgs.gnat)
+            (gprbuildNixFixed pkgs)
+            pkgs.alire
+            # Strict Python tooling for scripts/*.py and property tests.
+            pythonTooling
+            pkgs.ruff
           ]
+          ++ nixpkgs.lib.optionals (system == "x86_64-linux") (with pkgs; [
+            gnat15Packages.gnatprove
+            z3
+            cvc5
+          ])
           ++ (with pkgs; [
             nixd
             nil
@@ -290,6 +328,23 @@
         )
         systemHosts;
       opencodePython = pkgs.python3.withPackages (ps: [ps.json5]);
+      opencodeToolingPython = pkgs.python3.withPackages (ps: [ps.json5 ps.hypothesis ps.mypy]);
+      opencodeSparkCore = pkgs.stdenv.mkDerivation {
+        pname = "opencode-spark-core";
+        version = "0.1.0";
+        src = ./scripts/spark;
+        nativeBuildInputs = [pkgs.gnat (gprbuildNixFixed pkgs)];
+        buildPhase = ''
+          runHook preBuild
+          gprbuild -p -P opencode_profiles_core.gpr
+          runHook postBuild
+        '';
+        installPhase = ''
+          runHook preInstall
+          install -Dm755 obj/build/opencode_profiles_core $out/bin/opencode_profiles_core
+          runHook postInstall
+        '';
+      };
     in
       hostChecks
       // {
@@ -318,12 +373,48 @@
             home/ai-agents/opencode
           touch $out
         '';
+        # Offline SPARK equivalence check: build the Ada CLI, compare to Python.
+        opencode-spark-equivalence =
+          pkgs.runCommandLocal "opencode-spark-equivalence-check" {
+            src = ./.;
+            nativeBuildInputs = [opencodePython];
+            PYTHONDONTWRITEBYTECODE = "1";
+          } ''
+            cd "$src"
+            ${opencodePython}/bin/python3 scripts/tests/opencode-spark-equivalence.py \
+              --core ${opencodeSparkCore}/bin/opencode_profiles_core
+            touch $out
+          '';
+        # Strict Python gate: ruff check, ruff format --check, mypy strict.
+        opencode-lint =
+          pkgs.runCommandLocal "opencode-lint-check" {
+            src = ./.;
+            nativeBuildInputs = [pkgs.ruff opencodeToolingPython];
+          } ''
+            cd "$src/scripts"
+            ruff check --no-cache .
+            ruff format --check --no-cache .
+            ${opencodeToolingPython}/bin/python3 -m mypy \
+              --cache-dir /dev/null \
+              --config-file pyproject.toml .
+            touch $out
+          '';
         # Offline regression suite for renderer and validator behavior.
         opencode-regression = pkgs.runCommandLocal "opencode-regression-check" {src = ./.;} ''
           cd "$src"
           ${opencodePython}/bin/python3 scripts/tests/opencode-config-regression.py
           touch $out
         '';
+        # Hypothesis property suite for OpenCode Python tooling.
+        opencode-property =
+          pkgs.runCommandLocal "opencode-property-check" {
+            src = ./.;
+            PYTHONDONTWRITEBYTECODE = "1";
+          } ''
+            cd "$src"
+            ${opencodeToolingPython}/bin/python3 scripts/tests/opencode-profiles-property.py
+            touch $out
+          '';
         # Offline regression suite for treefmt formatters and repo excludes.
         treefmt-regression =
           pkgs.runCommandLocal "treefmt-regression-check" {

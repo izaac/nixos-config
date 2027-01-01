@@ -5,8 +5,8 @@
 - Every task description, plan, and todo must explicitly name the model each agent task runs on as
   `agent` / Model Name.
   - Examples: `bedrock` / Claude Sonnet 5.5, `bedrock-haiku` / Claude Haiku 5.5, `bedrock-opus` /
-    Claude Opus 5.5, `general` / DeepSeek V4.1 Flash 1214, `explore` / DeepSeek V4.1 Flash 1214,
-    `reviewer` / MiniMax-M3, `arbiter` / Kimi K3.1 Pro.
+    Claude Opus 5.5, `general` / DeepSeek V4.1 Flash 1214, `reviewer` / GLM-5.3, `arbiter` / Kimi
+    K3.1 Pro. Non-Bedrock seats follow the active profile (`just opencode-switch status`).
 - Never leave the executing model implicit in plans, descriptions, or status updates.
 
 ## QA Plans & Issue Investigation Protocol

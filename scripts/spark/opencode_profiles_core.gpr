@@ -1,0 +1,13 @@
+project Opencode_Profiles_Core is
+   for Source_Dirs use (".");
+   for Object_Dir use "obj/build";
+   for Exec_Dir use "obj/build";
+   for Source_Files use ("opencode_profiles_core.ads", "opencode_profiles_core.adb", "opencode_profiles_core_cli.adb");
+   for Main use ("opencode_profiles_core_cli.adb");
+   package Builder is
+      for Executable ("opencode_profiles_core_cli.adb") use "opencode_profiles_core";
+   end Builder;
+   package Compiler is
+      for Default_Switches ("Ada") use ("-gnat12", "-O2");
+   end Compiler;
+end Opencode_Profiles_Core;

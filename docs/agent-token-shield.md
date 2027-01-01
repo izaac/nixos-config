@@ -30,8 +30,8 @@
 
 ## 3. Preprocessing
 
-- **Cheap seat for dirty work:** pre-summarize raw data with `hy4-flash` before sending it to a
-  reasoning seat such as `deepseek-v4-pro` or `kimi-k3.1-pro`.
+- **Cheap seat for dirty work:** pre-summarize raw data with `reader` or `lite-assistant` before
+  sending it to a reasoning seat such as `architect` or `arbiter`.
 - **Semantic chunking:** Use Llama-Index or similar to split docs, retrieve only matching
   paragraphs.
 - **Semantic search before truncate:** Index first, search keywords, pull top matches, don't chop
@@ -50,16 +50,18 @@
 
 ## 5. Model Selection
 
-| Task Type                                             | Seat                  | Why                       |
-| ----------------------------------------------------- | --------------------- | ------------------------- |
-| File reads, syntax questions, bulk distillation       | `hy4-flash`           | Near-zero cost            |
-| Routine search, bulk edits, test runs                 | `deepseek-v4.1-flash` | Cheap general work        |
-| First-pass review of an authored artifact             | `minimax-m3`          | Focused artifact checks   |
-| Disputes and the single foul-check                    | `kimi-k3.1-pro`       | Arbitration only          |
-| Complex architecture, multi-file refactors, debugging | `minimax-m4`          | Reasoning power           |
-| Images and PDFs to claim cards                        | `gpt-5.6-luna`        | Vision, not text guessing |
+| Task Type                                             | Seat                       | Why                       |
+| ----------------------------------------------------- | -------------------------- | ------------------------- |
+| File reads, syntax questions, bulk distillation       | `lite-assistant`, `reader` | Low-cost bulk text        |
+| Routine search, bulk edits, test runs                 | `explore`, `general`       | Cheap general work        |
+| First-pass review of an authored artifact             | `reviewer`                 | Focused artifact checks   |
+| Disputes and the single foul-check                    | `arbiter`                  | Arbitration only          |
+| Complex architecture, multi-file refactors, debugging | `architect`                | Deep reasoning            |
+| Images and PDFs to claim cards                        | `evidence-vision`          | Vision, not text guessing |
 
-**Always set the seat deliberately.** Never rely on defaults.
+Model names come from the active profile in `roles.toml` (`just opencode-switch status`), so this
+table stays seat-based across provider switches. **Always set the seat deliberately.** Never rely on
+defaults.
 
 ---
 

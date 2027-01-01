@@ -1,0 +1,8 @@
+project Prove is
+   for Source_Dirs use (".");
+   for Object_Dir use "obj/prove";
+   for Source_Files use ("opencode_profiles_core.ads", "opencode_profiles_core.adb");
+   package Compiler is
+      for Default_Switches ("Ada") use ("-gnat12");
+   end Compiler;
+end Prove;

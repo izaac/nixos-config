@@ -9,6 +9,9 @@ every other style preference. Commits, docs and code comments are normal English
 
 - [Overview](README.md), [hardware](docs/hardware.md), [commands](docs/just-commands.md),
   [CLI tools](docs/cli-tools.md)
+- SPARK profile core: `just opencode-spark` runs the offline Python equivalence check, and
+  `just opencode-prove` proves `scripts/spark/prove.gpr` on x86_64-linux; see
+  [OpenCode roles](docs/opencode-roles.md).
 - `just build` rebuilds the host, `just check` runs the flake checks plus the caveman guard,
   `just fmt` formats.
 

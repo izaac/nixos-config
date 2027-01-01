@@ -39,10 +39,20 @@
   gprbuildNixFixed = pkgs.symlinkJoin {
     name = "gprbuild-nixfix-${pkgs.gprbuild.version}";
     paths = [pkgs.gprbuild];
-    nativeBuildInputs = [pkgs.makeWrapper];
     postBuild = ''
+      # wrapProgram's exec -a "$0" segfaults Linux gprbuild, so replace the
+      # tools with plain wrappers that only prepend the GNAT bin dir.
       for tool in gprbuild gprconfig gprclean gprls gprinstall; do
-        wrapProgram "$out/bin/$tool" --prefix PATH : ${pkgs.gnat}/bin
+        if [ -e "$out/bin/$tool" ]; then
+          target=$(readlink -f "$out/bin/$tool")
+          rm -f "$out/bin/$tool"
+          cat > "$out/bin/$tool" <<EOF
+      #!/bin/sh
+      export PATH='${pkgs.gnat}/bin':"\$PATH"
+      exec "$target" "\$@"
+      EOF
+          chmod +x "$out/bin/$tool"
+        fi
       done
     '';
   };

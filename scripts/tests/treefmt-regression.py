@@ -5,6 +5,8 @@ Builds a temporary fixture project (flake.nix marker plus the repo's
 generated treefmt config) and runs the pinned treefmt wrapper against it.
 """
 
+from __future__ import annotations
+
 import os
 import shutil
 import subprocess
@@ -12,42 +14,81 @@ import sys
 import tempfile
 import tomllib
 from pathlib import Path
+from typing import cast
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 WRAPPER = os.environ.get("TREEFMT_WRAPPER")
 CONFIG = os.environ.get("TREEFMT_CONFIG")
 
 
-class TestFailure(Exception):
-    pass
+class TestFailureError(Exception):
+    """Raised when a treefmt regression assertion fails."""
 
 
-def expect(condition, message):
+def expect(condition: bool, message: str) -> None:
+    """Fail the current test when condition is false."""
     if not condition:
-        raise TestFailure(message)
+        raise TestFailureError(message)
 
 
-def output_of(result):
+def _dict(value: object, label: str) -> dict[object, object]:
+    expect(isinstance(value, dict), f"{label} must be a table")
+    return cast("dict[object, object]", value)
+
+
+def _str(value: object, label: str) -> str:
+    expect(isinstance(value, str), f"{label} must be a string")
+    return cast("str", value)
+
+
+def _str_list(value: object, label: str) -> list[str]:
+    expect(isinstance(value, list), f"{label} must be a list")
+    items = cast("list[object]", value)
+    return [_str(item, f"{label} item") for item in items]
+
+
+def require_wrapper() -> str:
+    """Return TREEFMT_WRAPPER or fail clearly."""
+    if WRAPPER is None:
+        message = "TREEFMT_WRAPPER is not set"
+        raise TestFailureError(message)
+    return WRAPPER
+
+
+def require_config() -> str:
+    """Return TREEFMT_CONFIG or fail clearly."""
+    if CONFIG is None:
+        message = "TREEFMT_CONFIG is not set"
+        raise TestFailureError(message)
+    return CONFIG
+
+
+def output_of(result: subprocess.CompletedProcess[str]) -> str:
+    """Format a completed process for assertion messages."""
     return f"rc={result.returncode} stdout={result.stdout!r} stderr={result.stderr!r}"
 
 
-def write_text(path, text):
+def write_text(path: Path, text: str) -> None:
+    """Create parent directories and write UTF-8 text."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
 
 
-def read_text(path):
+def read_text(path: Path) -> str:
+    """Read a UTF-8 text file."""
     return path.read_text(encoding="utf-8")
 
 
-def snapshot(root, names):
+def snapshot(root: Path, names: list[str]) -> dict[str, bytes]:
+    """Capture byte contents for the named relative fixture files."""
     return {name: (root / name).read_bytes() for name in names}
 
 
-def run_wrapper(root, env):
-    expect(WRAPPER is not None, "TREEFMT_WRAPPER is not set")
+def run_wrapper(root: Path, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    """Run the pinned treefmt wrapper with cache disabled."""
+    wrapper = require_wrapper()
     return subprocess.run(
-        [WRAPPER, "--no-cache"],
+        [wrapper, "--no-cache"],
         cwd=str(root),
         env=env,
         capture_output=True,
@@ -56,7 +97,13 @@ def run_wrapper(root, env):
     )
 
 
-def run_rumdl(rumdl_cmd, root, env, name):
+def run_rumdl(
+    rumdl_cmd: str,
+    root: Path,
+    env: dict[str, str],
+    name: str,
+) -> subprocess.CompletedProcess[str]:
+    """Run rumdl check on one fixture document."""
     return subprocess.run(
         [rumdl_cmd, "check", name],
         cwd=str(root),
@@ -67,15 +114,17 @@ def run_rumdl(rumdl_cmd, root, env, name):
     )
 
 
-def test_treefmt_fixture_and_excludes():
-    expect(CONFIG is not None, "TREEFMT_CONFIG is not set")
-    config_path = Path(CONFIG)
+def test_treefmt_fixture_and_excludes() -> None:
+    """Fixture formatting, excludes, rumdl check, and idempotence hold."""
+    config_path = Path(require_config())
     expect(config_path.is_file(), f"missing treefmt config: {config_path}")
-    config_data = tomllib.loads(read_text(config_path))
-    formatters = config_data["formatter"]
+    config_data = _dict(tomllib.loads(read_text(config_path)), "treefmt config")
+    formatters = _dict(config_data.get("formatter"), "formatter")
 
-    prettier_includes = formatters["prettier"]["includes"]
-    yamlfmt_includes = formatters["yamlfmt"]["includes"]
+    prettier = _dict(formatters.get("prettier"), "formatter.prettier")
+    yamlfmt = _dict(formatters.get("yamlfmt"), "formatter.yamlfmt")
+    prettier_includes = _str_list(prettier.get("includes"), "prettier includes")
+    yamlfmt_includes = _str_list(yamlfmt.get("includes"), "yamlfmt includes")
     expect(
         not any(pattern in {"*.yaml", "*.yml"} for pattern in prettier_includes),
         f"prettier must not include YAML: {prettier_includes}",
@@ -85,7 +134,8 @@ def test_treefmt_fixture_and_excludes():
         f"yamlfmt should own YAML: {yamlfmt_includes}",
     )
 
-    rumdl_cmd = formatters["rumdl-check"]["command"]
+    rumdl = _dict(formatters.get("rumdl-check"), "formatter.rumdl-check")
+    rumdl_cmd = _str(rumdl.get("command"), "rumdl-check command")
 
     fixture_text = {
         "flake.nix": "{pkgs,...}:{foo=1;}\n",
@@ -138,8 +188,7 @@ def test_treefmt_fixture_and_excludes():
         violation = run_rumdl(rumdl_cmd, root, env, "docs/violation.md")
         expect(
             violation.returncode != 0,
-            "rumdl should reject the non-disabled MD001 violation: "
-            + output_of(violation),
+            "rumdl should reject the non-disabled MD001 violation: " + output_of(violation),
         )
 
         first = run_wrapper(root, env)
@@ -159,8 +208,7 @@ def test_treefmt_fixture_and_excludes():
         lint = run_rumdl(rumdl_cmd, root, env, "docs/bad.md")
         expect(
             lint.returncode == 0,
-            "rumdl-check should pass on prettier-formatted markdown: "
-            + output_of(lint),
+            "rumdl-check should pass on prettier-formatted markdown: " + output_of(lint),
         )
         fixed_violation = run_rumdl(rumdl_cmd, root, env, "docs/violation.md")
         expect(
@@ -178,17 +226,21 @@ def test_treefmt_fixture_and_excludes():
 
 
 TESTS = [
-    ("fixture formatting, excludes, rumdl check, and idempotence", test_treefmt_fixture_and_excludes),
+    (
+        "fixture formatting, excludes, rumdl check, and idempotence",
+        test_treefmt_fixture_and_excludes,
+    ),
 ]
 
 
-def main():
+def main() -> int:
+    """Run all treefmt regression tests and print a summary."""
     passed = 0
     failed = 0
     for name, test in TESTS:
         try:
             test()
-        except TestFailure as exc:
+        except TestFailureError as exc:
             failed += 1
             print(f"FAIL {name}: {exc}", file=sys.stderr)
         else:

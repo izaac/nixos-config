@@ -1,0 +1,60 @@
+# Strict Python tooling config for scripts/*.py and scripts/tests/*.py.
+# Run from scripts/: ruff check ., ruff format --check ., mypy .
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["."]
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+  "COM812", # conflicts with ruff format
+  "CPY",    # no copyright header requirement in this repo
+  "ISC001", # conflicts with ruff format
+  "D203",   # conflicts with D211 (no blank line before class docstring)
+  "D213",   # conflicts with D212 (summary on first line)
+  "T201",   # CLI scripts and tests intentionally print to stdout/stderr
+  "FBT001", # explicit boolean predicates are part of contract helpers
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*.py" = [
+  "D103",    # test names describe behavior; module and helper docstrings suffice
+  "INP001",  # test scripts are standalone files, not importable packages
+  "PLR0913", # test helpers expose explicit scenario knobs under one call
+  "PLR0917", # test helpers keep scenario arguments positional for readability
+  "S603",    # tests execute only repo scripts with fixed argv and sys.executable
+  "S607",    # tests invoke bash for the hook under test
+  "SLF001",  # tests load private helpers to verify pure rendering behavior
+]
+
+[tool.mypy]
+python_version = "3.11"
+mypy_path = "."
+strict = true
+warn_unreachable = true
+warn_unused_ignores = true
+warn_unused_configs = true
+no_implicit_reexport = true
+disallow_any_generics = true
+strict_equality = true
+extra_checks = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+no_implicit_optional = true
+warn_redundant_casts = true
+disallow_untyped_calls = true
+disallow_untyped_decorators = true
+disallow_subclassing_any = true
+warn_return_any = true
+warn_no_return = true
+enable_error_code = [
+  "ignore-without-code",
+  "redundant-expr",
+  "truthy-bool",
+  "possibly-undefined",
+  "unused-awaitable",
+]
+exclude = ["__pycache__"]

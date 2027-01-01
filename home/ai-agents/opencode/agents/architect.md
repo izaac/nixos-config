@@ -5,9 +5,8 @@ description:
   errors or two consecutive searches with 0 results). Re-frames the problem, investigates obscure
   root causes, and returns high-depth architectural solution cards.
 mode: subagent
-# MiniMax-M4 via OpenCode Go: flagship reasoning model, 1M context, flat pricing
-# with no long-context surcharge, which suits this rare but context-heavy seat.
-# Escalation-only, so cost stays bounded. Fallback ladder: GPT-5.6 Luna.
+# Deep reasoning seat for rare, context-heavy escalation; model comes from the
+# active profile in roles.toml (token-pass: GLM-5.4).
 model: vercel/zai/glm-5.4
 permissions:
   - action: edit

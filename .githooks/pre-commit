@@ -25,7 +25,7 @@ done < <(git diff --cached --name-only -z --diff-filter=ACM || true)
 STAGED_NIX_FILES=$(git diff --cached --name-only --diff-filter=ACM | grep '\.nix$' || true)
 LOCK_CHANGED=$(git diff --cached --name-only --diff-filter=ACM | grep 'flake\.lock$' || true)
 # Re-run the flake checks when the OpenCode config inputs or outputs change.
-STAGED_OPENCODE_CONFIG=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(home/ai-agents/opencode/(roles\.toml|opencode\.template\.jsonc|opencode\.jsonc|agents/.*\.md)|scripts/(render|validate)-opencode-config\.py|scripts/opencode_profiles\.py|scripts/switch-opencode-profile\.py)$' || true)
+STAGED_OPENCODE_CONFIG=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(home/ai-agents/opencode/(roles\.toml|opencode\.template\.jsonc|opencode\.jsonc|agents/.*\.md)|scripts/([^/]+\.py|tests/[^/]+\.py|pyproject\.toml|spark/.*))$' || true)
 
 # Refuse to run when a staged file also has unstaged edits: treefmt rewrites
 # the worktree and the following `git add` would then stage those unstaged

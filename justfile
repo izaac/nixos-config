@@ -43,13 +43,30 @@ opencode-render:
 opencode-switch *args:
         nix run nixpkgs#python3 -- scripts/switch-opencode-profile.py {{args}}
 
-# Check generated OpenCode files and config invariants
+# Check generated OpenCode files, config invariants, and strict Python lint
 opencode-check:
         nix build --no-link ".#checks.$(nix eval --raw --impure --expr builtins.currentSystem).opencode-config"
+        nix build --no-link ".#checks.$(nix eval --raw --impure --expr builtins.currentSystem).opencode-lint"
+
+# Run strict ruff and mypy gates for OpenCode Python tooling
+opencode-lint:
+        nix build --no-link ".#checks.$(nix eval --raw --impure --expr builtins.currentSystem).opencode-lint"
+
+# Run Hypothesis property tests for OpenCode Python tooling
+opencode-property:
+        nix build --no-link ".#checks.$(nix eval --raw --impure --expr builtins.currentSystem).opencode-property"
 
 # Run OpenCode renderer and validator regression tests
 opencode-regression:
         nix build --no-link ".#checks.$(nix eval --raw --impure --expr builtins.currentSystem).opencode-regression"
+
+# Build the SPARK profile core and run the Python equivalence check offline
+opencode-spark:
+        nix build --no-link ".#checks.$(nix eval --raw --impure --expr builtins.currentSystem).opencode-spark-equivalence"
+
+# Prove the SPARK profile core (x86_64-linux only, e.g. plex; macOS uses CI/plex)
+opencode-prove:
+        nix shell nixpkgs#gnat15Packages.gnatprove nixpkgs#gnat15Packages.gnat nixpkgs#gnat15Packages.gprbuild nixpkgs#z3 nixpkgs#cvc5 -c gnatprove -P scripts/spark/prove.gpr --level=2 -j8 --timeout=5
 
 # Run treefmt fixture and exclude regression tests
 treefmt-regression:
