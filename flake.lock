@@ -587,16 +587,16 @@
     "tui": {
       "flake": false,
       "locked": {
-        "lastModified": 1798750957,
-        "narHash": "sha256-gWLIrhK04o9p/3+1Por2z+JhEuSAAFZ5B8eZTpb3f2A=",
+        "lastModified": 1798769588,
+        "narHash": "sha256-hlkQmcgLJ1toZ9uqjbEVba9iNJlLUIK8CpbpCjZ3jZU=",
         "owner": "izaac",
         "repo": "tui",
-        "rev": "540d7fbb31098772a10e6f0739fdc881acd664b9",
+        "rev": "24c4432625c66f4d0c4d911d8903106fe7ddbf6e",
         "type": "github"
       },
       "original": {
         "owner": "izaac",
-        "ref": "v0.2.1",
+        "ref": "v0.2.2",
         "repo": "tui",
         "type": "github"
       }
@@ -609,11 +609,11 @@
         "tui": "tui"
       },
       "locked": {
-        "lastModified": 1798755031,
-        "narHash": "sha256-/zSbFiYRr8HHyb4eAjgXLsNBs7oTqy56Uh+OEwWsNJ4=",
+        "lastModified": 1798772304,
+        "narHash": "sha256-0t+Xgr/Qm7/oG/gZb8gBOqbK7CDvR5O9Py0+/u7caG8=",
         "owner": "izaac",
         "repo": "tui-du",
-        "rev": "421f37d4b417c83a4dc19afdbf305f29f7f87f23",
+        "rev": "066841b0108bba6696b5f920ad134186d8c8bebe",
         "type": "github"
       },
       "original": {
@@ -630,11 +630,11 @@
         "tui": "tui_2"
       },
       "locked": {
-        "lastModified": 1798755773,
-        "narHash": "sha256-2fqm3RiSe4VF3hcgM8QCsEXED1BDjzAXOaSJm7sMwwE=",
+        "lastModified": 1798772237,
+        "narHash": "sha256-WDIgY2Kkdex+DVXyOpP+xmFq+53T7NtQcnyTwGBsSx8=",
         "owner": "izaac",
         "repo": "tui-ping",
-        "rev": "b9eeb9568b616637e0db8e1c4a2cef97e9a08675",
+        "rev": "4b02fda7f8f3ec2c4416d67b55098e5709f0d8b0",
         "type": "github"
       },
       "original": {
@@ -646,16 +646,16 @@
     "tui_2": {
       "flake": false,
       "locked": {
-        "lastModified": 1798749829,
-        "narHash": "sha256-squCqECaBFvCuuL4eVjlMBo2CEtkHG+C5kuGgn9pHmA=",
+        "lastModified": 1798769588,
+        "narHash": "sha256-hlkQmcgLJ1toZ9uqjbEVba9iNJlLUIK8CpbpCjZ3jZU=",
         "owner": "izaac",
         "repo": "tui",
-        "rev": "6a9310e51958d14988cc884f9960fd7acfa10eb1",
+        "rev": "24c4432625c66f4d0c4d911d8903106fe7ddbf6e",
         "type": "github"
       },
       "original": {
         "owner": "izaac",
-        "ref": "v0.2.0",
+        "ref": "v0.2.2",
         "repo": "tui",
         "type": "github"
       }
