@@ -8,7 +8,7 @@ mode: subagent
 # MiniMax-M4 via OpenCode Go: flagship reasoning model, 1M context, flat pricing
 # with no long-context surcharge, which suits this rare but context-heavy seat.
 # Escalation-only, so cost stays bounded. Fallback ladder: GPT-5.6 Luna.
-model: opencode-go/minimax-m4
+model: vercel/zai/glm-5.4
 permissions:
   - action: edit
     resource: '*'

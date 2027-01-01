@@ -50,24 +50,23 @@
         "retryDelayMs": 1000,
         "fallbacks": [
           // Fallback chain comes from roles.toml [[fallbacks]] entries.
-          { "from": "opencode-go/deepseek-v4.1-flash", "to": "opencode-go/qwen3.8-flash" },
-          { "from": "opencode-go/qwen3.8-flash", "to": "opencode-go/glm-5.3-flash" },
-          { "from": "opencode-go/glm-5.3-flash", "to": "opencode-go/minimax-m3" },
-          { "from": "opencode-go/kimi-k3.1-pro", "to": "opencode-go/deepseek-v4-pro" },
-          { "from": "opencode-go/minimax-m4", "to": "opencode-go/gpt-5.6-luna" },
+          { "from": "vercel/deepseek/deepseek-v4.1-flash-1214", "to": "vercel/zai/glm-5.3-flash" },
+          { "from": "vercel/zai/glm-5.3-flash", "to": "vercel/zai/glm-5.3" },
+          { "from": "vercel/moonshotai/kimi-k3.1-pro", "to": "vercel/zai/glm-5.4" },
+          { "from": "vercel/zai/glm-5.4", "to": "vercel/zai/glm-5.3-flash" },
         ],
       },
     },
   ],
 
-  // Default primary model: SubQ Savant 1.4 (free tier). Long-context
+  // Default primary model: SubQ Savant 1.4 on Vercel AI Gateway. Long-context
   // orchestrator for whole-repo framing and synthesis; workers stay on cheap seats.
-  "model": "opencode-go/subq-savant-1.4-free",
+  "model": "vercel/deepseek/deepseek-v4.1-flash-1214",
 
-  // Provider allow-list: savings-first. Deny everything, then allow the OpenCode
-  // Go seats and local project/ancestor provider definitions. Every external
-  // seat is pinned to OpenCode Go, while the local-bedrock agents stay on
-  // local-*.
+  // Provider allow-list: savings-first. Deny everything, then allow the
+  // Vercel AI Gateway seats and local project/ancestor provider definitions.
+  // Every external seat is pinned to Vercel AI Gateway, while the local-bedrock
+  // agents stay on local-*.
   // The last matching statement wins (policies guide, Order), so deny-all goes first.
   "policies": [
     { "action": "provider.use", "resource": "*", "effect": "deny" },
@@ -78,6 +77,8 @@
     // certain models are only reachable there. Keep it, keep the key in
     // ~/.local/share/opencode/auth.json (mode 600), never in this file.
     { "action": "provider.use", "resource": "openrouter", "effect": "allow" },
+    // Vercel AI Gateway: user-enabled. Auth/key lives in auth.json or env, not here.
+    { "action": "provider.use", "resource": "vercel", "effect": "allow" },
 
     // Hard credential denies for shell, enforced after agent rules so a
     // subagent's broad "shell: * ask/allow" cannot loosen them.
@@ -204,7 +205,7 @@
     // Native V2 replacement for the legacy "small_model": the hidden title
     // agent generates session names, the zero-cost Go seat is plenty.
     "title": {
-      "model": "opencode-go/hy4-flash",
+      "model": "vercel/zai/glm-5.3-flash",
     },
 
     // Local Bedrock seats. Credentials live outside the repo (AWS profile
@@ -225,18 +226,18 @@
       "model": "local-bedrock/claude-opus",
     },
 
-    // Read-only search: DeepSeek V4.1 Flash 1214 via OpenCode Go.
+    // Read-only search: DeepSeek V4.1 Flash 1214 via Vercel AI Gateway.
     // The agentbox guest overrides this seat to Bedrock Haiku.
     "explore": {
-      "model": "opencode-go/deepseek-v4.1-flash",
+      "model": "vercel/deepseek/deepseek-v4.1-flash-1214",
     },
-    // Multi-step worker: DeepSeek V4.1 Flash 1214 via OpenCode Go, same pin as explore.
+    // Multi-step worker: DeepSeek V4.1 Flash 1214 via Vercel AI Gateway, same pin as explore.
     // The agentbox guest overrides this seat to Bedrock Haiku.
     "general": {
-      "model": "opencode-go/deepseek-v4.1-flash",
+      "model": "vercel/deepseek/deepseek-v4.1-flash-1214",
     },
 
-    // First-pass reviewer: MiniMax-M3 via OpenCode Go.
+    // First-pass reviewer: MiniMax-M3 via Vercel AI Gateway.
     // Independent model family from the DeepSeek workers and the SubQ primary.
     // Pin form for opencode.jsonc "agents": "model" is a plain string and any
     // variant rides inside it as a "#variant" suffix. The schema entry for
@@ -244,19 +245,19 @@
     // closed object {providerID, model, variant}. A bare sibling "variant" key is
     // NOT allowed there (additionalProperties: false) and silently breaks the pin.
     "reviewer": {
-      "model": "opencode-go/minimax-m3",
+      "model": "vercel/zai/glm-5.3",
     },
 
     // Single cross-family arbiter and referee seat. Same-model reviewers share
     // the same blind spots, so disputed or expensive claims go to Kimi K3.1 Pro,
     // independent from the DeepSeek workers, MiniMax reviewer, and SubQ primary.
-    // Kimi K3.1 Pro via OpenCode Go: long context, strong reasoning.
+    // Kimi K3.1 Pro via Vercel AI Gateway: long context, strong reasoning.
     // Foul-check ordering: worker -> reviewer -> principal's final reasoning ->
     // arbiter (single pass), never before the reviewer, never twice.
     "arbiter": {
       "description": "High-stakes arbiter and referee with two triggers. (1) Disputed or high-stakes claims: a first-pass reviewer verdict is contested, evidence conflicts, or a wrong verdict is costly. (2) Large code change foul-check: after a multi-file or architectural change (3+ files touched or roughly 100+ changed lines), exactly ONE bounded referee pass, run only after the first-pass reviewer has reviewed the diff and the principal has formed its own final reasoning. Input is the diff plus the reviewer findings plus the principal's final reasoning; look only for major fouls the fast reviewer may have missed (broken invariants, security or stealth regressions, cross-file contract mismatches, missed edge cases). Never before the reviewer, never twice, never redo the task, never edit. Can run read-only git commands (git diff, git log, git status, git show, git blame, etc.) to inspect repository state. Use `git diff --cached` for the whole diff, `git show :file` for staged files, and `git grep` or the read/grep tools to search. Never shell out to python3, sed, awk, or bare `grep` (which reads arbitrary files).",
       "mode": "subagent",
-      "model": "opencode-go/kimi-k3.1-pro",
+      "model": "vercel/moonshotai/kimi-k3.1-pro",
       "permissions": [
         { "action": "edit", "resource": "*", "effect": "deny" },
         { "action": "webfetch", "resource": "*", "effect": "deny" },

@@ -33,11 +33,15 @@ check:
         grep -q 'Chat to Chief is caveman' home/ai-agents/opencode/AGENTS.md
         grep -q 'max 3 sentences' home/ai-agents/opencode/AGENTS.md
         grep -q 'kimi-k3.1-pro' home/ai-agents/opencode/opencode.jsonc
-        grep -q 'minimax-m3' home/ai-agents/opencode/opencode.jsonc
+        grep -q 'minimax-m3' home/ai-agents/opencode/roles.toml
 
-# Render opencode.jsonc and agent model lines from roles.toml
+# Render opencode.jsonc and agent model lines from the active profile in roles.toml
 opencode-render:
         nix run nixpkgs#python3 -- scripts/render-opencode-config.py
+
+# Switch OpenCode provider profile (status, check, reset, or profile name)
+opencode-switch *args:
+        nix run nixpkgs#python3 -- scripts/switch-opencode-profile.py {{args}}
 
 # Check generated OpenCode files and config invariants
 opencode-check:

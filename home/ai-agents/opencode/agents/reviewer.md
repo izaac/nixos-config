@@ -8,7 +8,7 @@ description:
   it on its own output.
 mode: subagent
 # OpenCode Go MiniMax-M3 (matches agents.reviewer in opencode.jsonc)
-model: opencode-go/minimax-m3
+model: vercel/zai/glm-5.3
 permissions:
   - action: edit
     resource: '*'

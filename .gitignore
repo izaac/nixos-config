@@ -69,3 +69,6 @@ bin/
 # Centralized user info
 .envrc
 *.original.md
+
+# Local OpenCode provider profile selector (never commit)
+home/ai-agents/opencode/profile.local

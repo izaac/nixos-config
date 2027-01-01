@@ -6,7 +6,7 @@ description: >-
   checks, or anything where a miss matters. It is allowed to be shallow; it is not allowed to be
   verbose, because its output lands in parent context.
 mode: subagent
-model: opencode-go/hy4-flash
+model: vercel/zai/glm-5.3-flash
 permissions:
   - action: edit
     resource: '*'

@@ -6,7 +6,7 @@ description: >-
   context. NOT for architecture decisions, security-sensitive edits, verification, or anything where
   a wrong answer is expensive; keep those on the primary model.
 mode: subagent
-model: opencode-go/hy4-flash
+model: vercel/zai/glm-5.3-flash
 permissions:
   - action: edit
     resource: '*'

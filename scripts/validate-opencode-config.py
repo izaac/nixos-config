@@ -1,16 +1,27 @@
 """Offline structural validation of the tracked OpenCode config.
 
-Usage: validate-opencode-config.py <config-path> <config-dir>
+Usage: validate-opencode-config.py [--profile NAME] <config-path> <config-dir>
 
 Expected primary/agent models, fallbacks, schema URL, system agent IDs, and
-caveman markers come from roles.toml in <config-dir>.
+caveman markers come from roles.toml in <config-dir>, using the active profile
+merged with shared [agents]. The active profile is resolved as: --profile NAME
+> selector file (profile.local) > default_profile.
 """
 
+import argparse
+import json
 import os
+import re
 import sys
-import tomllib
 
-import json5
+try:
+    import json5
+except ImportError:
+    json5 = None
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import opencode_profiles
 
 
 def is_non_empty_string(value):
@@ -35,94 +46,53 @@ def validate_model_shape(label, model, errors):
         errors.append(f"{label}: model.variant must be a non-empty string")
 
 
-def load_roles(config_dir):
-    roles_path = os.path.join(config_dir, "roles.toml")
-    try:
-        with open(roles_path, "rb") as handle:
-            roles = tomllib.load(handle)
-    except OSError as exc:
-        return None, [f"failed to read roles file {roles_path}: {exc}"]
-    except tomllib.TOMLDecodeError as exc:
-        return None, [f"failed to parse roles file {roles_path}: {exc}"]
-
-    errors = []
-    if not isinstance(roles, dict):
-        return None, [f"{roles_path}: top-level value must be a table"]
-
-    if not is_non_empty_string(roles.get("primary_model")):
-        errors.append(f"{roles_path}: primary_model must be a non-empty string")
-
-    agents = roles.get("agents")
-    if not isinstance(agents, dict) or not agents:
-        errors.append(f"{roles_path}: [agents] table must be non-empty")
-        agents = {}
-    for agent_id, model in agents.items():
-        if not isinstance(agent_id, str) or not agent_id:
-            errors.append(f"{roles_path}: agent ID must be a non-empty string")
-        if not isinstance(model, str) or not model.strip():
-            errors.append(f"{roles_path}: agents.{agent_id} must be a non-empty string")
-
-    fallbacks = roles.get("fallbacks")
-    normalized_fallbacks = []
-    if not isinstance(fallbacks, list) or not fallbacks:
-        errors.append(f"{roles_path}: [[fallbacks]] entries must be non-empty")
-        fallbacks = []
-    for index, entry in enumerate(fallbacks):
-        if not isinstance(entry, dict):
-            errors.append(f"{roles_path}: fallbacks[{index}] must be a table")
+def _strip_jsonc(text):
+    """Strip // and /* */ comments outside strings, then trailing commas."""
+    out = []
+    index = 0
+    length = len(text)
+    in_string = False
+    quote = None
+    while index < length:
+        char = text[index]
+        if in_string:
+            out.append(char)
+            if char == "\\" and index + 1 < length:
+                out.append(text[index + 1])
+                index += 2
+                continue
+            if char == quote:
+                in_string = False
+            index += 1
             continue
-        if not all(is_non_empty_string(entry.get(key)) for key in ("from", "to")):
-            errors.append(
-                f"{roles_path}: fallbacks[{index}] needs non-empty from and to strings"
-            )
+        if char in ('"', "'"):
+            in_string = True
+            quote = char
+            out.append(char)
+            index += 1
             continue
-        normalized_fallbacks.append(
-            {"from": entry["from"], "to": entry["to"]}
-        )
+        if char == "/" and index + 1 < length and text[index + 1] == "/":
+            newline = text.find("\n", index)
+            if newline == -1:
+                break
+            out.append("\n")
+            index = newline + 1
+            continue
+        if char == "/" and index + 1 < length and text[index + 1] == "*":
+            end = text.find("*/", index + 2)
+            if end == -1:
+                break
+            index = end + 2
+            continue
+        out.append(char)
+        index += 1
+    return re.sub(r",(\s*[}\]])", r"\1", "".join(out))
 
-    validation = roles.get("validation")
-    if not isinstance(validation, dict):
-        errors.append(f"{roles_path}: [validation] table is required")
-        validation = {}
 
-    expected_schema = validation.get("expected_schema")
-    if not is_non_empty_string(expected_schema):
-        errors.append(
-            f"{roles_path}: validation.expected_schema must be a non-empty string"
-        )
-
-    system_agents = validation.get("system_agents")
-    if (
-        not isinstance(system_agents, list)
-        or not system_agents
-        or not all(is_non_empty_string(name) for name in system_agents)
-    ):
-        errors.append(
-            f"{roles_path}: validation.system_agents must be a non-empty list of strings"
-        )
-        system_agents = []
-
-    caveman_markers = validation.get("caveman_markers")
-    if (
-        not isinstance(caveman_markers, list)
-        or not caveman_markers
-        or not all(is_non_empty_string(marker) for marker in caveman_markers)
-    ):
-        errors.append(
-            f"{roles_path}: validation.caveman_markers must be a non-empty list of strings"
-        )
-        caveman_markers = []
-
-    if errors:
-        return None, errors
-    return {
-        "primary_model": roles["primary_model"],
-        "agents": agents,
-        "fallbacks": normalized_fallbacks,
-        "expected_schema": expected_schema,
-        "system_agents": system_agents,
-        "caveman_markers": caveman_markers,
-    }, []
+def load_jsonc(text):
+    if json5 is not None:
+        return json5.loads(text)
+    return json.loads(_strip_jsonc(text))
 
 
 def normalize_fallbacks(value):
@@ -138,15 +108,26 @@ def normalize_fallbacks(value):
     return normalized
 
 
-def validate(config_path, config_dir):
+def validate(config_path, config_dir, profile=None):
     errors = []
-    roles, role_errors = load_roles(config_dir)
-    if role_errors:
-        return role_errors
+    state, state_errors = opencode_profiles.load_profile_state(
+        config_dir, profile_override=profile
+    )
+    if state_errors:
+        return state_errors
+
+    roles = {
+        "primary_model": state["primary_model"],
+        "agents": state["agents"],
+        "fallbacks": state["fallbacks"],
+        "expected_schema": state["validation"]["expected_schema"],
+        "system_agents": state["validation"]["system_agents"],
+        "caveman_markers": state["validation"]["caveman_markers"],
+    }
 
     try:
         with open(config_path, "r", encoding="utf-8") as handle:
-            config = json5.load(handle)
+            config = load_jsonc(handle.read())
     except (OSError, ValueError) as exc:
         return [f"failed to parse JSONC config {config_path}: {exc}"]
 
@@ -165,8 +146,8 @@ def validate(config_path, config_dir):
         errors.append("model: top-level default model must be a non-empty string")
     elif primary_model != expected_primary:
         errors.append(
-            f"model: expected {expected_primary!r} from roles.toml, "
-            f"got {primary_model!r}"
+            f"model: expected {expected_primary!r} from roles.toml "
+            f"profile {state['profile_name']!r}, got {primary_model!r}"
         )
 
     agents = config.get("agents")
@@ -182,7 +163,8 @@ def validate(config_path, config_dir):
             if actual_model != expected_model:
                 errors.append(
                     f"agents.{role_id}.model: expected {expected_model!r} "
-                    f"from roles.toml, got {actual_model!r}"
+                    f"from roles.toml profile {state['profile_name']!r}, "
+                    f"got {actual_model!r}"
                 )
         elif not os.path.isfile(os.path.join(agents_dir, f"{role_id}.md")):
             errors.append(
@@ -212,7 +194,8 @@ def validate(config_path, config_dir):
             validate_model_shape(f"agents.{name}.model", agent["model"], errors)
             if name not in roles["agents"]:
                 errors.append(
-                    f"agents.{name}.model: agent is not pinned in roles.toml [agents]"
+                    f"agents.{name}.model: agent is not pinned in roles.toml "
+                    f"profile {state['profile_name']!r} agents or shared [agents]"
                 )
 
     plugins = config.get("plugins", [])
@@ -261,7 +244,7 @@ def validate(config_path, config_dir):
             elif actual_fallbacks != roles["fallbacks"]:
                 errors.append(
                     f"plugins[{index}]: model-fallback fallbacks do not match "
-                    "roles.toml [[fallbacks]]"
+                    f"roles.toml profile {state['profile_name']!r} fallbacks"
                 )
 
     if not fallback_plugin_found:
@@ -271,15 +254,24 @@ def validate(config_path, config_dir):
 
 
 def main():
-    if len(sys.argv) != 3:
+    parser = argparse.ArgumentParser(
+        description="Validate a generated OpenCode config against roles.toml."
+    )
+    parser.add_argument("--profile", help="profile name from roles.toml [profiles]")
+    parser.add_argument("config_path")
+    parser.add_argument("config_dir")
+    try:
+        args = parser.parse_args()
+    except SystemExit:
         print(
-            "usage: validate-opencode-config.py <config-path> <config-dir>",
+            "usage: validate-opencode-config.py [--profile NAME] "
+            "<config-path> <config-dir>",
             file=sys.stderr,
         )
         return 2
 
-    config_path = os.path.abspath(sys.argv[1])
-    config_dir = os.path.abspath(sys.argv[2])
+    config_path = os.path.abspath(args.config_path)
+    config_dir = os.path.abspath(args.config_dir)
     if not os.path.isfile(config_path):
         print(f"ERROR: config file not found: {config_path}", file=sys.stderr)
         return 1
@@ -287,7 +279,7 @@ def main():
         print(f"ERROR: config directory not found: {config_dir}", file=sys.stderr)
         return 1
 
-    errors = validate(config_path, config_dir)
+    errors = validate(config_path, config_dir, profile=args.profile)
     if errors:
         for error in errors:
             print(f"ERROR: {error}", file=sys.stderr)

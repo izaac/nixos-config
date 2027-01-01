@@ -56,14 +56,14 @@
     },
   ],
 
-  // Default primary model: SubQ Savant 1.4 (free tier). Long-context
+  // Default primary model: SubQ Savant 1.4 on Vercel AI Gateway. Long-context
   // orchestrator for whole-repo framing and synthesis; workers stay on cheap seats.
   "model": "__PRIMARY_MODEL__",
 
-  // Provider allow-list: savings-first. Deny everything, then allow the OpenCode
-  // Go seats and local project/ancestor provider definitions. Every external
-  // seat is pinned to OpenCode Go, while the local-bedrock agents stay on
-  // local-*.
+  // Provider allow-list: savings-first. Deny everything, then allow the
+  // Vercel AI Gateway seats and local project/ancestor provider definitions.
+  // Every external seat is pinned to Vercel AI Gateway, while the local-bedrock
+  // agents stay on local-*.
   // The last matching statement wins (policies guide, Order), so deny-all goes first.
   "policies": [
     { "action": "provider.use", "resource": "*", "effect": "deny" },
@@ -74,6 +74,8 @@
     // certain models are only reachable there. Keep it, keep the key in
     // ~/.local/share/opencode/auth.json (mode 600), never in this file.
     { "action": "provider.use", "resource": "openrouter", "effect": "allow" },
+    // Vercel AI Gateway: user-enabled. Auth/key lives in auth.json or env, not here.
+    { "action": "provider.use", "resource": "vercel", "effect": "allow" },
 
     // Hard credential denies for shell, enforced after agent rules so a
     // subagent's broad "shell: * ask/allow" cannot loosen them.
@@ -221,18 +223,18 @@
       "model": "__AGENT_BEDROCK_OPUS_MODEL__",
     },
 
-    // Read-only search: DeepSeek V4.1 Flash 1214 via OpenCode Go.
+    // Read-only search: DeepSeek V4.1 Flash 1214 via Vercel AI Gateway.
     // The agentbox guest overrides this seat to Bedrock Haiku.
     "explore": {
       "model": "__AGENT_EXPLORE_MODEL__",
     },
-    // Multi-step worker: DeepSeek V4.1 Flash 1214 via OpenCode Go, same pin as explore.
+    // Multi-step worker: DeepSeek V4.1 Flash 1214 via Vercel AI Gateway, same pin as explore.
     // The agentbox guest overrides this seat to Bedrock Haiku.
     "general": {
       "model": "__AGENT_GENERAL_MODEL__",
     },
 
-    // First-pass reviewer: MiniMax-M3 via OpenCode Go.
+    // First-pass reviewer: MiniMax-M3 via Vercel AI Gateway.
     // Independent model family from the DeepSeek workers and the SubQ primary.
     // Pin form for opencode.jsonc "agents": "model" is a plain string and any
     // variant rides inside it as a "#variant" suffix. The schema entry for
@@ -246,7 +248,7 @@
     // Single cross-family arbiter and referee seat. Same-model reviewers share
     // the same blind spots, so disputed or expensive claims go to Kimi K3.1 Pro,
     // independent from the DeepSeek workers, MiniMax reviewer, and SubQ primary.
-    // Kimi K3.1 Pro via OpenCode Go: long context, strong reasoning.
+    // Kimi K3.1 Pro via Vercel AI Gateway: long context, strong reasoning.
     // Foul-check ordering: worker -> reviewer -> principal's final reasoning ->
     // arbiter (single pass), never before the reviewer, never twice.
     "arbiter": {

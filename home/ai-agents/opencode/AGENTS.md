@@ -8,17 +8,25 @@ prompt.
 
 ## Seats and cost
 
-- `explore`, `general`: `deepseek-v4.1-flash` (DeepSeek V4.1 Flash 1214). Search, bulk edits, runs.
-- `lite-assistant`, `reader`: `hy4-flash` (near-zero). Q&A, formatting / bulk distillation. Never
+Default profile is `token-pass` (Vercel AI Gateway savings seats). Profiles are `token-pass`,
+`vercel`, and `opencode-go`; switch with `just opencode-switch <name>`, inspect with
+`just opencode-switch status`, return to default with `just opencode-switch reset`.
+
+- `explore`, `general`: `deepseek-v4.1-flash-1214` (DeepSeek V4.1 Flash 1214). Search, bulk edits,
+  runs.
+- `lite-assistant`, `reader`: `glm-5.3-flash` (near-zero). Q&A, formatting / bulk distillation. Never
   review.
-- `evidence-vision`: `gpt-5.6-luna`. Images and PDFs to claim cards.
-- `reviewer`: `minimax-m3`. First-pass artifact and dispute checks, text only, max 5 tool calls.
+- `evidence-vision`: `kimi-k3.1-pro`. Images and PDFs to claim cards.
+- `reviewer`: `glm-5.3`. First-pass artifact and dispute checks, text only, max 5 tool calls.
 - `arbiter`: `kimi-k3.1-pro`. Disputes and the single foul-check. Never diagnoses or fixes.
-- `architect`: `minimax-m4`, then `gpt-5.6-luna`. Stuck root-cause work.
+- `architect`: `glm-5.4`, then `glm-5.3-flash`. Stuck root-cause work.
+- `bedrock`, `bedrock-haiku`, `bedrock-opus`: fixed shared local Bedrock seats
+  (`claude-sonnet`, `claude-haiku`, `claude-opus`), identical across every profile.
 - Name the model in every task description: `agent` / Model Name.
-- Model/role pins are data-driven: edit `home/ai-agents/opencode/roles.toml` then run
-  `just opencode-render`. Never hand-edit generated `opencode.jsonc` or agent model lines. See
-  `docs/opencode-roles.md`.
+- Model/role pins are data-driven from `home/ai-agents/opencode/roles.toml`; the active profile is
+  `--profile NAME` > `profile.local` selector > `default_profile`. Edit `roles.toml` then run
+  `just opencode-render` or `just opencode-switch <name>`. Never hand-edit generated
+  `opencode.jsonc` or agent model lines. See `docs/opencode-roles.md`.
 
 ## Delegation, review, escalation, search
 

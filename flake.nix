@@ -306,7 +306,7 @@
           grep -q 'Chat to Chief is caveman' ${./home/ai-agents/opencode/AGENTS.md}
           grep -q 'max 3 sentences' ${./home/ai-agents/opencode/AGENTS.md}
           grep -q 'kimi-k3.1-pro' ${./home/ai-agents/opencode/opencode.jsonc}
-          grep -q 'minimax-m3' ${./home/ai-agents/opencode/opencode.jsonc}
+          grep -q 'minimax-m3' ${./home/ai-agents/opencode/roles.toml}
           touch $out
         '';
         # Offline structural validation of the tracked OpenCode config.

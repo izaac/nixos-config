@@ -14,9 +14,8 @@ HOOK = REPO_ROOT / ".githooks/pre-commit"
 DEFAULT_SHOW = {
     "AGENTS.md": "You talk **CAVEMAN** to Chief\nMax 3 sentences\n",
     "home/ai-agents/opencode/AGENTS.md": "Chat to Chief is caveman\nmax 3 sentences\n",
-    "home/ai-agents/opencode/opencode.jsonc": (
-        '"model": "kimi-k3.1-pro"\n"model": "minimax-m3"\n'
-    ),
+    "home/ai-agents/opencode/opencode.jsonc": '"model": "kimi-k3.1-pro"\n',
+    "home/ai-agents/opencode/roles.toml": 'reviewer = "vercel/minimax/minimax-m3"\n',
 }
 
 SHIM_TEMPLATE = '''#!__PYTHON__
@@ -191,6 +190,23 @@ def test_opencode_config_triggers_flake_check():
         )
 
 
+def test_active_profile_selector_blocks_commit():
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        selector = root / "home/ai-agents/opencode/profile.local"
+        selector.parent.mkdir(parents=True)
+        selector.write_text("vercel\n", encoding="utf-8")
+        result, calls = HookCase(root).run(["docs/notes.md"])
+        expect(result.returncode == 1, "active profile selector should fail: " + output_of(result))
+        output = result.stdout + result.stderr
+        expect(
+            "active OpenCode profile vercel" in output
+            and "just opencode-switch reset" in output,
+            "profile guard should name active profile and reset hint: " + output_of(result),
+        )
+        expect(calls_for(calls, "nix", ["fmt"]) == [], f"should not format: {calls}")
+
+
 def test_unrelated_files_do_not_trigger_flake_check():
     with tempfile.TemporaryDirectory() as tmp:
         result, calls = HookCase(Path(tmp)).run(["docs/notes.txt", "scripts/example.py"])
@@ -294,6 +310,7 @@ TESTS = [
     ("staged .nix triggers flake check", test_nix_file_triggers_flake_check),
     ("staged flake.lock triggers flake check", test_flake_lock_triggers_flake_check),
     ("staged opencode.jsonc triggers flake check", test_opencode_config_triggers_flake_check),
+    ("active profile selector blocks commit", test_active_profile_selector_blocks_commit),
     ("unrelated files skip flake check", test_unrelated_files_do_not_trigger_flake_check),
     ("trimmed caveman rule exits 1", test_trimmed_caveman_rule_fails),
     ("shell eval failure exits 1", test_shell_eval_failure_exits_nonzero),

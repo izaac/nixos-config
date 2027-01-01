@@ -8,6 +8,14 @@ exec 1>&2
 
 echo "Running Pre-Commit Hooks..."
 
+# Refuse to commit while a non-default OpenCode profile selector is active.
+# The selector is untracked; leave the working tree in its default state.
+if [ -f home/ai-agents/opencode/profile.local ]; then
+  ACTIVE_PROFILE=$(head -n 1 home/ai-agents/opencode/profile.local || true)
+  echo "ERROR: active OpenCode profile ${ACTIVE_PROFILE}; run \`just opencode-switch reset\` before committing"
+  exit 1
+fi
+
 # Get staged files. Read NUL-delimited names into an array so paths with
 # spaces survive the round trip to treefmt and git add.
 STAGED_FILES=()
@@ -17,7 +25,7 @@ done < <(git diff --cached --name-only -z --diff-filter=ACM || true)
 STAGED_NIX_FILES=$(git diff --cached --name-only --diff-filter=ACM | grep '\.nix$' || true)
 LOCK_CHANGED=$(git diff --cached --name-only --diff-filter=ACM | grep 'flake\.lock$' || true)
 # Re-run the flake checks when the OpenCode config inputs or outputs change.
-STAGED_OPENCODE_CONFIG=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(home/ai-agents/opencode/(roles\.toml|opencode\.template\.jsonc|opencode\.jsonc|agents/.*\.md)|scripts/(render|validate)-opencode-config\.py)$' || true)
+STAGED_OPENCODE_CONFIG=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(home/ai-agents/opencode/(roles\.toml|opencode\.template\.jsonc|opencode\.jsonc|agents/.*\.md)|scripts/(render|validate)-opencode-config\.py|scripts/opencode_profiles\.py|scripts/switch-opencode-profile\.py)$' || true)
 
 # Refuse to run when a staged file also has unstaged edits: treefmt rewrites
 # the worktree and the following `git add` would then stage those unstaged
@@ -105,12 +113,12 @@ git show :home/ai-agents/opencode/AGENTS.md | grep -q 'max 3 sentences' \
 # both sides present so a trim cannot drop a model mapping silently.
 git show :home/ai-agents/opencode/opencode.jsonc | grep -q 'kimi-k3.1-pro' \
   || {
-    echo "ERROR: reviewer model pin missing from opencode.jsonc"
+    echo "ERROR: arbiter model pin missing from opencode.jsonc"
     exit 1
   }
-git show :home/ai-agents/opencode/opencode.jsonc | grep -q 'minimax-m3' \
+git show :home/ai-agents/opencode/roles.toml | grep -q 'minimax-m3' \
   || {
-    echo "ERROR: arbiter model pin missing from opencode.jsonc"
+    echo "ERROR: reviewer model pin missing from roles.toml"
     exit 1
   }
 
