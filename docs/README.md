@@ -22,7 +22,7 @@
 - [Backup, Paperkey & Master Key Strip](yubikey/backup-recovery.md)
 - [SSH Keys on Hardware](yubikey/ssh-keys.md)
 
-## Architecture & Profiles
+## Architecture & Host Role Profiles
 
 The system uses modular host role profiles (`modules/profiles/`):
 
@@ -58,10 +58,13 @@ Adding a new host requires a `hosts/<name>/` directory with both `system.nix` an
 - [snail Desktop Session (SDDM, Plasma, Flatpak)](snail-desktop.md)
 - [Development Environment Templates](../templates/README.md)
 
-## Agent Instructions
+## OpenCode
 
+- [OpenCode Roles and Generated Config](opencode-roles.md)
 - [Token Optimization Playbook](agent-token-shield.md)
 - [Agent Troubleshooting](agent-troubleshooting.md)
-- [OpenCode Roles and Generated Config](opencode-roles.md)
+
+## agentbox
+
 - [agentbox (sandboxed agent microvm on ninja)](agentbox.md)
 - [agentbox credentials (mechanisms, exposure, limits)](agentbox-auth-flow.md)

@@ -1,9 +1,5 @@
 # Token Optimization Playbook
 
-> Tier 2 doc: loaded on demand. Consolidated from community research and best practices.
-
----
-
 ## 1. Data Cleanup
 
 | Technique           | Tool                              | When                                       |

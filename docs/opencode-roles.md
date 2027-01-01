@@ -7,6 +7,19 @@ The OpenCode host config is data-driven from two tracked files under `home/ai-ag
 - `opencode.template.jsonc` holds the structural config, comments, policies, plugins, and prompts,
   with placeholders for model pins and fallbacks.
 
+## Quick Switch
+
+To change models or provider temporarily, switch the whole seat set with one command:
+
+```bash
+just opencode-switch status   # active profile, source, and seats
+just opencode-switch vercel   # token-pass (default), vercel, or opencode-go
+just opencode-switch reset    # remove the temporary selector, back to default
+```
+
+Restart OpenCode after switching: the running session keeps its model, new sessions use the profile.
+Details, rollback, and adding providers follow.
+
 ## Profiles
 
 `roles.toml` declares `default_profile = "token-pass"` and three provider profiles:
@@ -43,21 +56,14 @@ untracked and excluded from the Nix flake source, CI and `just opencode-check` a
 
 ## Switch and Render
 
-Use the switch command to change profiles:
-
-```bash
-just opencode-switch              # numbered menu on a TTY, else list profiles and current
-just opencode-switch status       # active profile, source, seats
-just opencode-switch vercel       # write selector, render, and validate
-just opencode-switch check        # renderer --check plus validator honoring the selector
-just opencode-switch reset        # remove selector, render and validate default_profile
-```
-
-Switching writes the selector, renders, and checks. If rendering or validation fails, the selector
-is removed, the default profile is rendered again, and the command exits non-zero. A successful
-switch prints the active profile, changed seats, and a reminder that model pins are fixed at session
-start, so restart OpenCode and expect the change on new sessions only. No NixOS rebuild is needed:
-the host files are live-linked from the working tree.
+The switch commands are listed in Quick Switch; with no argument it opens a numbered menu on a TTY
+(or lists profiles and the active one elsewhere), and `just opencode-switch check` re-runs the
+renderer check and validator honoring the selector. Switching writes the selector, renders, and
+checks; if rendering or validation fails, the selector is removed, the default profile is rendered
+again, and the command exits non-zero. A successful switch prints the active profile, changed seats,
+and a reminder that model pins are fixed at session start, so restart OpenCode and expect the change
+on new sessions only. No NixOS rebuild is needed: the host files are live-linked from the working
+tree.
 
 To render manually after editing `roles.toml`:
 
@@ -183,9 +189,9 @@ inside the abstract model assumptions above.
 Add a new `[profiles.<name>]` table to `roles.toml` with `provider = "<prefix>"`, a prefixed
 `primary_model`, all nine prefixed seats under `[profiles.<name>.agents]`, and an acyclic list of
 `[[profiles.<name>.fallbacks]]` with prefixed `from`/`to`. If the template's provider allow-list
-does not permit the new provider, add it to `policies` in `opencode.template.jsonc`. Run
-`just opencode-switch <name>`, then `just opencode-switch check`, then `just opencode-switch reset`
-before committing generated files (the committed files must be rendered from `default_profile`).
+does not permit the new provider, add it to `policies` in `opencode.template.jsonc`. Test with
+`just opencode-switch <name>`, then run `just opencode-switch reset`; commit only the
+`default_profile` render of the generated files.
 
 ## Scope
 

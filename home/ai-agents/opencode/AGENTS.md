@@ -12,17 +12,16 @@ Default profile is `token-pass` (Vercel AI Gateway savings seats). Profiles are 
 `vercel`, and `opencode-go`; switch with `just opencode-switch <name>`, inspect with
 `just opencode-switch status`, return to default with `just opencode-switch reset`.
 
-- `explore`, `general`: `deepseek-v4.1-flash-1214` (DeepSeek V4.1 Flash 1214). Search, bulk edits,
-  runs.
-- `lite-assistant`, `reader`: `glm-5.3-flash` (near-zero). Q&A, formatting / bulk distillation.
-  Never review.
-- `evidence-vision`: `kimi-k3.1-pro`. Images and PDFs to claim cards.
-- `reviewer`: `glm-5.3`. First-pass artifact and dispute checks, text only, max 5 tool calls.
-- `arbiter`: `kimi-k3.1-pro`. Disputes and the single foul-check. Never diagnoses or fixes.
-- `architect`: `glm-5.4`, then `glm-5.3-flash`. Stuck root-cause work.
+- `explore`, `general`: search, bulk edits, runs.
+- `lite-assistant`, `reader`: low-cost Q&A, formatting / bulk distillation. Never review.
+- `evidence-vision`: images and PDFs to claim cards.
+- `reviewer`: first-pass artifact and dispute checks, text only, max 5 tool calls.
+- `arbiter`: disputes and the single foul-check. Never diagnoses or fixes.
+- `architect`: stuck root-cause work, using the profile's fallback ladder.
 - `bedrock`, `bedrock-haiku`, `bedrock-opus`: fixed shared local Bedrock seats (`claude-sonnet`,
   `claude-haiku`, `claude-opus`), identical across every profile.
-- Name the model in every task description: `agent` / Model Name.
+- Name the model in every task description: `agent` / Model Name; current seat models are printed by
+  `just opencode-switch status`.
 - Model/role pins are data-driven from `home/ai-agents/opencode/roles.toml`; the active profile is
   `--profile NAME` > `profile.local` selector > `default_profile`. Edit `roles.toml` then run
   `just opencode-render` or `just opencode-switch <name>`. Never hand-edit generated

@@ -291,6 +291,10 @@ The guest `aws` command is a shim that ssh's to `agentbox-aws@10.99.0.1` with th
 
 ### Agent runtime (opencode)
 
+The host seat pins, profiles, and switch workflow are documented in
+[OpenCode Roles and Generated Config](opencode-roles.md); the guest overlay only overrides seats
+where noted below.
+
 - `opencode` in the guest is a wrapper around the host's `pkgs.opencode` (the nix-packages overlay).
   If `/mnt/secrets/opencode_env` is readable, the wrapper sources it with `set -a` first, so its
   `KEY=VALUE` lines become environment variables for opencode. It then unsets

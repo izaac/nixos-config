@@ -8,7 +8,8 @@ every other style preference. Commits, docs and code comments are normal English
 ## Project
 
 - [Overview](README.md), [hardware](docs/hardware.md), [commands](docs/just-commands.md),
-  [CLI tools](docs/cli-tools.md)
+  [CLI tools](docs/cli-tools.md), [OpenCode workflow](docs/README.md#opencode),
+  [agentbox](docs/README.md#agentbox)
 - SPARK profile core: `just opencode-spark` runs the offline Python equivalence check, and
   `just opencode-prove` proves `scripts/spark/prove.gpr` on x86_64-linux; see
   [OpenCode roles](docs/opencode-roles.md).

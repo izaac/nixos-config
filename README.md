@@ -61,6 +61,7 @@ Use **`nix-init`** to bootstrap new package definitions.
 - [YubiKey & GPG](docs/yubikey/README.md)
 - [Disaster Recovery & Disko](docs/disko-rebuild.md)
 - [CLI Tools](docs/cli-tools.md) | [Just Commands](docs/just-commands.md)
+- [OpenCode Roles & Provider Switch](docs/opencode-roles.md)
 - [Niri Keybindings & UX](docs/niri.md) | [ashell Shell](docs/ashell.md)
 - [LazyVim (Neovim)](docs/lazyvim.md)
 - [Full Index](docs/README.md)
