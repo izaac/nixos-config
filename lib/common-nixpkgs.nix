@@ -7,6 +7,7 @@ inputs: {
       (import ../overlays/opencode.nix inputs)
       (import ../overlays/tui-ping.nix inputs)
       (import ../overlays/tui-du.nix inputs)
+      (import ../overlays/tui-top.nix inputs)
     ];
   };
 }

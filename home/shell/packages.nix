@@ -51,6 +51,9 @@ in {
       bc
       just
 
+      # --- SYSTEM & MONITORING ---
+      tui-top # Ada read-only system/process monitor (github:izaac/tui-top); ttop alias
+
       # --- FILE & TEXT SEARCH ---
       fd
       ripgrep

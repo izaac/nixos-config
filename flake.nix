@@ -29,6 +29,10 @@
       url = "github:izaac/tui-du";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    tui-top = {
+      url = "github:izaac/tui-top/v0.1.0";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     nixos-hardware = {
       url = "github:NixOS/nixos-hardware/master";
       inputs.nixpkgs.follows = "nixpkgs";

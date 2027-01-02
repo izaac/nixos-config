@@ -27,6 +27,7 @@
 
       # --- SYSTEM & MONITORING ---
       top = "btop";
+      ttop = "tui_top";
 
       # --- NAVIGATION & FILE OPS ---
       cpv = "rsync -ahP --size-only";

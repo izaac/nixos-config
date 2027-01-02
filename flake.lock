@@ -412,7 +412,8 @@
         "stylix": "stylix",
         "treefmt-nix": "treefmt-nix",
         "tui-du": "tui-du",
-        "tui-ping": "tui-ping"
+        "tui-ping": "tui-ping",
+        "tui-top": "tui-top"
       }
     },
     "sops-nix": {
@@ -643,6 +644,28 @@
         "type": "github"
       }
     },
+    "tui-top": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "tui": "tui_3"
+      },
+      "locked": {
+        "lastModified": 1798863533,
+        "narHash": "sha256-LUr0TZVgkEwiet9CfWwuPmbzhYEoVaLGAD/zPOr+lg4=",
+        "owner": "izaac",
+        "repo": "tui-top",
+        "rev": "f3be1050b66423b818f061980e6b806277691870",
+        "type": "github"
+      },
+      "original": {
+        "owner": "izaac",
+        "ref": "v0.1.0",
+        "repo": "tui-top",
+        "type": "github"
+      }
+    },
     "tui_2": {
       "flake": false,
       "locked": {
@@ -656,6 +679,23 @@
       "original": {
         "owner": "izaac",
         "ref": "v0.2.2",
+        "repo": "tui",
+        "type": "github"
+      }
+    },
+    "tui_3": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798840329,
+        "narHash": "sha256-sDvoS/axHrANR6D/LIE/MJ4MCfRUVUW5mA7SCFtLn08=",
+        "owner": "izaac",
+        "repo": "tui",
+        "rev": "188e0e530abbb994773a363a1dd863d79b9ebebf",
+        "type": "github"
+      },
+      "original": {
+        "owner": "izaac",
+        "ref": "v0.4.0",
         "repo": "tui",
         "type": "github"
       }
