@@ -1,7 +1,6 @@
 language: en-US
 early_access: false
 enable_free_tier: true
-
 reviews:
   profile: chill
   high_level_summary: true
@@ -44,11 +43,9 @@ reviews:
     - path: "**/*.md"
       instructions: |
         Keep docs accurate, current and deduplicated; no em dashes or emojis.
-
 chat:
   auto_reply: true
   art: false
-
 knowledge_base:
   code_guidelines:
     enabled: true
