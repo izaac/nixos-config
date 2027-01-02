@@ -1,0 +1,51 @@
+language: en-US
+early_access: false
+enable_free_tier: true
+reviews:
+  profile: chill
+  high_level_summary: true
+  poem: false
+  review_status: true
+  collapse_walkthrough: true
+  auto_review:
+    enabled: true
+    drafts: false
+  path_filters:
+    - "!**/result"
+    - "!**/result-*"
+    - "!**/.direnv/**"
+    - "!**/__pycache__/**"
+    - "!**/.ruff_cache/**"
+    - "!**/.mypy_cache/**"
+  path_instructions:
+    - path: "**/*.nix"
+      instructions: |
+        NixOS, nix-darwin and home-manager modules: check option types,
+        evaluation purity, least-privilege settings, overlay/profile
+        consistency, pinned inputs and minimal diffs. No plaintext secrets
+        (sops-nix only), no hardcoded LAN IPs or topology, and keep
+        documentation and tests in sync.
+    - path: "scripts/**/*.py"
+      instructions: |
+        Strict Python gate: ruff ALL plus format, mypy strict, bandit,
+        explicit contracts instead of assert validation, Hypothesis property
+        tests and deterministic regression tests. Prefer stdlib-only tools,
+        safe subprocess argv/timeouts and temporary directory cleanup.
+    - path: "scripts/spark/**"
+      instructions: |
+        SPARK core and proofs: no pragma Assume or justified checks, keep
+        Pre/Post contracts honest, prove level 2 clean and keep Python
+        equivalence tests aligned with the proof model.
+    - path: ".github/workflows/**"
+      instructions: |
+        Require full-SHA action pins, least-privilege permissions, no secrets
+        on pull_request, persist-credentials false and pinned tool versions.
+    - path: "**/*.md"
+      instructions: |
+        Keep docs accurate, current and deduplicated; no em dashes or emojis.
+chat:
+  auto_reply: true
+  art: false
+knowledge_base:
+  code_guidelines:
+    enabled: true
