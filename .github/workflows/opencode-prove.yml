@@ -30,7 +30,7 @@ jobs:
             {
               echo "## SPARK proof summary"
               echo '```text'
-              awk '/^Summary of SPARK analysis/,/^max steps used/' "$out"
+              LC_ALL=C awk -f scripts/proof_summary.awk "$out"
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
           else
