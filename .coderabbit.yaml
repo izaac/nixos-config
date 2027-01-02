@@ -26,7 +26,7 @@ reviews:
         consistency, pinned inputs and minimal diffs. No plaintext secrets
         (sops-nix only), no hardcoded LAN IPs or topology, and keep
         documentation and tests in sync.
-    - path: "scripts/**"
+    - path: "scripts/**/*.py"
       instructions: |
         Strict Python gate: ruff ALL plus format, mypy strict, bandit,
         explicit contracts instead of assert validation, Hypothesis property
